@@ -1,0 +1,81 @@
+# Checks and builds NeuroFlow: the user interface (Svelte), the tests of the server with openNVE,
+# and the wheel with the built user interface.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  frontend:
+    name: User interface
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run check
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+      - uses: actions/upload-artifact@v7
+        with:
+          name: static
+          path: src/neuroflow/static
+
+  tests:
+    name: Tests (Python ${{ matrix.python }})
+    needs: frontend
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: static
+          path: src/neuroflow/static
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install openNVE
+        # openNVE from GitHub without its camera driver fork (neuromorphic_drivers from PyPI is
+        # enough for the tests: they use recordings, no camera)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install neuromorphic_drivers numpy h5py opencv-python-headless
+          python -m pip install --no-deps "opennve @ git+https://github.com/fr3ak2402/openNVE@main"
+      - name: Install NeuroFlow
+        run: |
+          python -m pip install fastapi "uvicorn[standard]" pillow pywebview pytest httpx
+          python -m pip install --no-deps -e .
+      - run: python -m pytest -v
+
+  wheel:
+    name: Wheel
+    needs: frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: static
+          path: src/neuroflow/static
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: |
+          python -m pip install --upgrade pip build
+          python -m build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: neuroflow-wheel
+          path: dist/*
