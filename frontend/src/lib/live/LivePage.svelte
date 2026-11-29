@@ -1,0 +1,320 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { Camera, CircleStop, FileVideo, Play, RefreshCw, Radio } from '@lucide/svelte';
+  import { api, liveStream, type Cameras, type LiveSettings, type LiveStatus, type ProjectInfo } from '../api';
+  import Stat from '../ui/Stat.svelte';
+  import Toggle from '../ui/Toggle.svelte';
+
+  let { project }: { project: ProjectInfo | null } = $props();
+
+  let kind = $state<'camera' | 'recording'>('recording');
+  let cameras = $state<Cameras | null>(null);
+  let camera = $state('');
+  let recording = $state('');
+  let loop = $state(true);
+  let speed = $state(1);
+  let windowMs = $state<number | null>(40);
+  let frame = $state('');
+  let agent = $state('');
+  let tiles = $state(true);
+
+  let status = $state<LiveStatus | null>(null);
+  let header = $state<Record<string, any>>({});
+  let busy = $state(false);
+  let message = $state<string | null>(null);
+  let canvas: HTMLCanvasElement | undefined = $state();
+  let viewport: HTMLDivElement | undefined = $state();
+  let box = $state({ width: 0, height: 0 });
+  let imageSize = $state({ width: 0, height: 0 });
+  // the image as large as fits, with its aspect ratio
+  const displaySize = $derived.by(() => {
+    if (!imageSize.width || !box.width) return { width: 0, height: 0 };
+    const scale = Math.min(box.width / imageSize.width, box.height / imageSize.height);
+    return { width: Math.floor(imageSize.width * scale), height: Math.floor(imageSize.height * scale) };
+  });
+  let lastImage = $state(0);
+  let now = $state(Date.now());
+
+  // cameras: configured ones by name, connected ones without configuration by model and serial
+  const cameraOptions = $derived.by(() => {
+    const options: { value: string; label: string; detail: string }[] = [];
+    for (const c of cameras?.configured ?? []) {
+      const connected = cameras?.connected.some((info) => info.name === c.name);
+      options.push({ value: `name:${c.name}`, label: c.name, detail: `${c.model}${connected ? ' · connected' : ''}` });
+    }
+    for (const info of cameras?.connected ?? []) {
+      if (info.name) continue;
+      options.push({
+        value: `device:${info.model}:${info.serial ?? ''}`,
+        label: info.device_name || info.model,
+        detail: info.error ?? `${info.serial ?? 'unknown serial'} · ${info.connection}`,
+      });
+    }
+    return options;
+  });
+
+  const running = $derived(status?.running ?? false);
+  const stale = $derived(running && lastImage > 0 && now - lastImage > 3000);
+
+  $effect(() => {
+    if (!recording && project?.recordings.length) recording = project.recordings[0].path;
+  });
+  $effect(() => {
+    if (!camera && cameraOptions.length) camera = cameraOptions[0].value;
+  });
+
+  async function loadCameras() {
+    try {
+      cameras = await api.cameras();
+    } catch (error) {
+      message = (error as Error).message;
+    }
+  }
+
+  function settings(): LiveSettings {
+    let source: LiveSettings['source'];
+    if (kind === 'recording') {
+      source = { recording, loop, speed };
+    } else if (camera.startsWith('name:')) {
+      source = { camera: camera.slice(5) };
+    } else {
+      const [, model, serial] = camera.split(':');
+      source = { camera: { model, serial: serial || null } };
+    }
+    return { source, window_ms: windowMs || null, frame: frame || null, agent: agent || null, tiles };
+  }
+
+  async function start() {
+    busy = true;
+    message = null;
+    header = {};
+    try {
+      status = await api.liveStart(settings());
+    } catch (error) {
+      message = (error as Error).message;
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function stop() {
+    busy = true;
+    try {
+      status = await api.liveStop();
+    } finally {
+      busy = false;
+    }
+  }
+
+  let decoding = false;
+  async function show(h: Record<string, any>, image: Blob) {
+    header = h;
+    lastImage = Date.now();
+    if (decoding || !canvas) return; // drop images while the previous one is drawn
+    decoding = true;
+    try {
+      const bitmap = await createImageBitmap(image);
+      if (canvas.width !== bitmap.width || canvas.height !== bitmap.height) {
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        imageSize = { width: bitmap.width, height: bitmap.height };
+      }
+      canvas.getContext('2d')?.drawImage(bitmap, 0, 0);
+      bitmap.close();
+    } finally {
+      decoding = false;
+    }
+  }
+
+  onMount(() => {
+    loadCameras();
+    const observer = new ResizeObserver(([entry]) => {
+      box = { width: entry.contentRect.width, height: entry.contentRect.height };
+    });
+    if (viewport) observer.observe(viewport);
+    const close = liveStream(show);
+    const poll = setInterval(async () => {
+      now = Date.now();
+      try {
+        status = await api.liveStatus();
+      } catch {
+        /* the server restarts */
+      }
+    }, 1000);
+    api.liveStatus().then((s) => (status = s));
+    return () => {
+      close();
+      clearInterval(poll);
+      observer.disconnect();
+    };
+  });
+
+  const number = (value: unknown, digits = 0) =>
+    typeof value === 'number' ? value.toLocaleString('en-US', { maximumFractionDigits: digits }) : '–';
+</script>
+
+<div class="flex h-full flex-col">
+  <header class="flex items-center gap-4 border-b border-ink-800 px-6 py-4">
+    <div>
+      <h1 class="text-lg font-semibold tracking-tight">Live view</h1>
+      <p class="text-sm text-ink-400">Events of a camera or a recording, as frames with tiles and agent results.</p>
+    </div>
+    <div class="ml-auto flex items-center gap-2">
+      {#if running}
+        <span class="chip border-emerald-500/30 bg-emerald-500/10 text-emerald-300">
+          <span class="size-2 animate-pulse rounded-full bg-emerald-400"></span>
+          {status?.source}
+        </span>
+      {:else}
+        <span class="chip text-ink-400"><span class="size-2 rounded-full bg-ink-500"></span>stopped</span>
+      {/if}
+    </div>
+  </header>
+
+  <div class="flex min-h-0 flex-1">
+    <!-- settings -->
+    <aside class="flex w-80 shrink-0 flex-col gap-5 overflow-y-auto border-r border-ink-800 p-5">
+      <section class="flex flex-col gap-3">
+        <div class="label">Source</div>
+        <div class="grid grid-cols-2 gap-1 rounded-lg border border-ink-700 bg-ink-900 p-1">
+          {#each [['recording', 'Recording', FileVideo], ['camera', 'Camera', Camera]] as const as [value, title, Icon]}
+            <button
+              class={[
+                'flex items-center justify-center gap-2 rounded-md py-1.5 text-sm transition',
+                kind === value ? 'bg-ink-700 text-white shadow' : 'text-ink-400 hover:text-ink-200',
+              ]}
+              onclick={() => (kind = value)}
+            >
+              <Icon class="size-4" />{title}
+            </button>
+          {/each}
+        </div>
+
+        {#if kind === 'recording'}
+          <select class="field" bind:value={recording}>
+            {#each project?.recordings ?? [] as file (file.path)}
+              <option value={file.path}>{file.path}</option>
+            {/each}
+          </select>
+          <input class="field font-mono text-xs" placeholder="or a path: data/recording.h5" bind:value={recording} />
+          <div class="flex items-center justify-between">
+            <Toggle bind:checked={loop} label="Loop" />
+            <label class="flex items-center gap-2 text-sm text-ink-300">
+              Speed
+              <select class="field w-20 py-1" bind:value={speed}>
+                {#each [0.25, 0.5, 1, 2, 4, 8] as value}<option {value}>{value}×</option>{/each}
+              </select>
+            </label>
+          </div>
+        {:else}
+          <div class="flex gap-2">
+            <select class="field" bind:value={camera}>
+              {#each cameraOptions as option (option.value)}
+                <option value={option.value}>{option.label} — {option.detail}</option>
+              {:else}
+                <option value="">No camera found</option>
+              {/each}
+            </select>
+            <button class="btn-ghost px-2.5" title="Search again" onclick={loadCameras}><RefreshCw class="size-4" /></button>
+          </div>
+          {#if cameras?.error}
+            <p class="text-xs text-amber-300/90">{cameras.error}</p>
+          {/if}
+        {/if}
+      </section>
+
+      <section class="flex flex-col gap-3">
+        <div class="label">Display</div>
+        <label class="flex flex-col gap-1.5 text-sm text-ink-300">
+          Time window (ms)
+          <input class="field" type="number" min="1" placeholder="from the camera configuration" bind:value={windowMs} />
+        </label>
+        <label class="flex flex-col gap-1.5 text-sm text-ink-300">
+          Frame
+          <select class="field" bind:value={frame}>
+            <option value="">Events (ON green, OFF red)</option>
+            {#each project?.frames ?? [] as name}<option value={name}>{name}</option>{/each}
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5 text-sm text-ink-300">
+          Agent
+          <select class="field" bind:value={agent}>
+            <option value="">None</option>
+            {#each project?.agents ?? [] as name}<option value={name}>{name}</option>{/each}
+          </select>
+        </label>
+        <Toggle bind:checked={tiles} label="Tile grid" />
+      </section>
+
+      <div class="mt-auto flex flex-col gap-3">
+        {#if message || status?.error}
+          <div class="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">
+            {message ?? status?.error}
+          </div>
+        {/if}
+        {#if running}
+          <button class="btn-danger w-full py-2.5" disabled={busy} onclick={stop}>
+            <CircleStop class="size-4" />Stop
+          </button>
+        {:else}
+          <button
+            class="btn-primary w-full py-2.5"
+            disabled={busy || (kind === 'recording' ? !recording : !camera)}
+            onclick={start}
+          >
+            <Play class="size-4" />Start
+          </button>
+        {/if}
+        {#if running}
+          <button class="btn-ghost w-full" disabled={busy} onclick={start}>Apply settings</button>
+        {/if}
+      </div>
+    </aside>
+
+    <!-- image -->
+    <section class="relative flex min-w-0 flex-1 flex-col">
+      <div class="relative flex min-h-0 flex-1 overflow-hidden bg-ink-950 p-6">
+        <div
+          class="pointer-events-none absolute inset-0 opacity-40"
+          style="background-image: radial-gradient(var(--color-ink-800) 1px, transparent 1px); background-size: 20px 20px"
+        ></div>
+        <div bind:this={viewport} class="relative flex min-h-0 min-w-0 flex-1 items-center justify-center">
+        <canvas
+          bind:this={canvas}
+          class={[
+            'relative rounded-lg shadow-2xl shadow-black/60 ring-1 ring-ink-700 transition-opacity',
+            lastImage ? 'opacity-100' : 'opacity-0',
+            stale && 'opacity-60',
+          ]}
+          style:image-rendering="pixelated"
+          style:width={`${displaySize.width}px`}
+          style:height={`${displaySize.height}px`}
+        ></canvas>
+        </div>
+        {#if !lastImage}
+          <div class="absolute flex flex-col items-center gap-3 text-ink-500">
+            <Radio class="size-10" />
+            <p class="text-sm">{running ? 'Waiting for the first window…' : 'Choose a source and press Start.'}</p>
+          </div>
+        {/if}
+      </div>
+
+      <footer class="grid grid-cols-3 gap-px border-t border-ink-800 bg-ink-800 lg:grid-cols-6">
+        <Stat title="Frames / s" value={number(header.fps, 1)} />
+        <Stat title="Events / s" value={number(header.events_per_s)} />
+        <Stat title="Events in window" value={number(header.events)} />
+        <Stat title="Window" value={header.window_ms ? `${number(header.window_ms, 1)} ms` : '–'} />
+        <Stat
+          title={header.agent ? `Model ${header.agent}` : 'Processing / window'}
+          value={header.inference_ms != null ? `${number(header.inference_ms, 1)} ms` : header.process_ms != null ? `${number(header.process_ms, 1)} ms` : '–'}
+        />
+        <Stat
+          title="Detections"
+          value={header.agent || header.selected_tiles != null ? `${number(header.selected_tiles)} tiles` : '–'}
+          hint={header.target_pixels ? `${number(header.target_pixels)} px` : undefined}
+          highlight={Boolean(header.selected_tiles)}
+        />
+      </footer>
+    </section>
+  </div>
+</div>
