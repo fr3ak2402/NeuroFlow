@@ -15,7 +15,9 @@
   let speed = $state(1);
   let windowMs = $state<number | null>(40);
   let frame = $state('');
-  let agent = $state('');
+  // #/live?agent=name (from the configuration page)
+  const linked = new URLSearchParams(location.hash.split('?')[1] ?? '');
+  let agent = $state(linked.get('agent') ?? '');
   let tiles = $state(true);
 
   let status = $state<LiveStatus | null>(null);
@@ -232,7 +234,7 @@
         <label class="flex flex-col gap-1.5 text-sm text-ink-300">
           Frame
           <select class="field" bind:value={frame}>
-            <option value="">Events (ON green, OFF red)</option>
+            <option value="">{agent ? "The agent's frame configuration" : 'Events (ON green, OFF red)'}</option>
             {#each project?.frames ?? [] as name}<option value={name}>{name}</option>{/each}
           </select>
         </label>

@@ -13,6 +13,13 @@
     POST /api/workflows/{name}/start    run a workflow
     POST /api/workflows/{name}/stop     stop it
     GET  /api/runs                      state and statistics of the runs
+    GET  /api/schemas                   forms of agents, frames and cameras (from the openNVE classes)
+    GET  /api/config/{kind}             agents / frames / cameras as in the file
+    PUT  /api/config/{kind}             check and save them
+    POST /api/config/{kind}/check       check one configuration
+    GET  /api/models                    model files in the project
+    GET  /api/camera-models             camera models with their default driver settings
+    POST /api/agents/test               load an agent and run it once
 """
 
 from __future__ import annotations
@@ -28,7 +35,7 @@ from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import __version__, workflows
+from . import __version__, configs, workflows
 from .live import LiveManager
 from .project import Project
 
@@ -184,6 +191,64 @@ def create_app(project: Project) -> FastAPI:
     @app.get("/api/runs")
     def runs():
         return runner.status()
+
+    # ------------------------------------------------------------------ configurations
+
+    def kind_of(kind: str) -> str:
+        if kind not in configs.KINDS:
+            raise HTTPException(404, f"unknown configuration kind {kind!r} (agents, frames, cameras)")
+        return kind
+
+    @app.get("/api/schemas")
+    def config_schemas():
+        return configs.schemas()
+
+    @app.get("/api/camera-models")
+    def camera_models():
+        return configs.camera_models()
+
+    @app.get("/api/config/{kind}")
+    def config_list(kind: str):
+        kind = kind_of(kind)
+        try:
+            items = configs.load_items(project, kind)
+        except (ValueError, OSError) as error:
+            raise fail(error)
+        path = project.path_of(kind)
+        return {"path": project.relative(path), "exists": path.is_file(), "items": items}
+
+    @app.put("/api/config/{kind}")
+    def config_save(kind: str, body: dict = Body(...)):
+        kind = kind_of(kind)
+        items = body.get("items")
+        if not isinstance(items, list):
+            raise fail(ValueError("items must be a list"))
+        try:
+            path = configs.save_items(project, kind, items)
+        except (ValueError, TypeError) as error:
+            raise fail(error)
+        return {"path": project.relative(path), "saved": len(items)}
+
+    @app.post("/api/config/{kind}/check")
+    def config_check(kind: str, body: dict = Body(...)):
+        kind = kind_of(kind)
+        try:
+            config = configs.check_item(project, kind, body.get("item"))
+        except Exception as error:
+            return {"ok": False, "error": str(error), "normalized": None}
+        normalized = config.to_dict() if hasattr(config, "to_dict") else None
+        return {"ok": True, "error": None, "normalized": normalized}
+
+    @app.get("/api/models")
+    def model_files():
+        return configs.model_files(project)
+
+    @app.post("/api/agents/test")
+    def agent_test(body: dict = Body(...)):
+        try:
+            return configs.test_agent(project, body.get("item"))
+        except Exception as error:
+            raise fail(error)
 
     # ------------------------------------------------------------------ frontend
 
