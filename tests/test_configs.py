@@ -30,9 +30,9 @@ def test_schemas_come_from_opennve(client):
     assert frame["tiles"]["kind"] == "object" and frame["tiles"]["nullable"]
     assert frame["mode"]["choices"] == ["time_surface", "binary", "count"]
     camera = {field["name"]: field for field in schemas["cameras"]["fields"]}
-    assert "SE1-S4" in camera["model"]["choices"] and camera["settings"]["kind"] == "settings"
+    assert "EVK4" in camera["model"]["choices"] and camera["settings"]["kind"] == "settings"
     models = client.get("/api/camera-models").json()
-    assert any(model["id"] == "SE1-S4" for model in models)
+    assert any(model["id"] == "EVK4" and model["settings"] for model in models)
 
 
 def test_frames_check_and_save(client, project):
@@ -76,7 +76,7 @@ def test_new_agents_file_and_models(client, project):
 
 
 def test_cameras(client, project):
-    camera = {"name": "left", "model": "SE1-S4", "serial": "0001", "window": {"duration_ms": 20}}
+    camera = {"name": "left", "model": "EVK4", "serial": "0001", "window": {"duration_ms": 20}}
     assert client.post("/api/config/cameras/check", json={"item": camera}).json()["ok"]
     bad = client.post("/api/config/cameras/check", json={"item": {**camera, "model": "XYZ"}}).json()
     assert "unknown camera model" in bad["error"]
