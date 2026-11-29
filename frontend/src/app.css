@@ -1,0 +1,119 @@
+@import 'tailwindcss';
+@import '@xyflow/svelte/dist/style.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --color-ink-950: #07080c;
+  --color-ink-900: #0b0d12;
+  --color-ink-850: #10131a;
+  --color-ink-800: #151922;
+  --color-ink-700: #1d2230;
+  --color-ink-600: #2a3142;
+  --color-ink-500: #3b4358;
+  --color-ink-400: #6b7489;
+  --color-ink-300: #9aa3b8;
+  --color-ink-200: #c9cfdc;
+  --color-ink-100: #e6e9f0;
+
+  --color-accent-400: #a5b4fc;
+  --color-accent-500: #818cf8;
+  --color-accent-600: #6366f1;
+
+  /* step kinds in the node editor */
+  --color-source: #34d399;
+  --color-process: #818cf8;
+  --color-sink: #fb923c;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  @apply bg-ink-900 text-ink-100 font-sans antialiased;
+  font-feature-settings: 'cv11', 'ss01';
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-accent-500) 35%, transparent);
+}
+
+/* thin scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-ink-600) transparent;
+}
+
+@utility card {
+  @apply rounded-xl border border-ink-700/80 bg-ink-850/80 backdrop-blur;
+}
+@utility label {
+  @apply text-[11px] font-medium uppercase tracking-wider text-ink-400;
+}
+@utility field {
+  @apply w-full rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 text-sm text-ink-100 outline-none transition
+    placeholder:text-ink-500 focus:border-accent-500 focus:ring-2 focus:ring-accent-500/25;
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition
+    disabled:cursor-not-allowed disabled:opacity-40;
+}
+@utility btn-primary {
+  @apply btn bg-accent-600 text-white shadow-lg shadow-accent-600/20 hover:bg-accent-500;
+}
+@utility btn-danger {
+  @apply btn bg-rose-600 text-white shadow-lg shadow-rose-600/20 hover:bg-rose-500;
+}
+@utility btn-ghost {
+  @apply btn border border-ink-700 bg-ink-800 text-ink-200 hover:border-ink-600 hover:bg-ink-700;
+}
+@utility chip {
+  @apply inline-flex items-center gap-1.5 rounded-md border border-ink-700 bg-ink-800/80 px-2 py-1 font-mono text-xs
+    text-ink-200;
+}
+
+/* Svelte Flow in the dark theme */
+.svelte-flow {
+  --xy-background-color: var(--color-ink-900);
+  --xy-background-pattern-color: var(--color-ink-700);
+  --xy-edge-stroke: var(--color-ink-500);
+  --xy-edge-stroke-selected: var(--color-accent-400);
+  --xy-edge-stroke-width: 2;
+  --xy-connectionline-stroke: var(--color-accent-400);
+  --xy-connectionline-stroke-width: 2;
+  --xy-controls-button-background-color: var(--color-ink-800);
+  --xy-controls-button-background-color-hover: var(--color-ink-700);
+  --xy-controls-button-color: var(--color-ink-200);
+  --xy-controls-button-border-color: var(--color-ink-700);
+  --xy-minimap-background-color: var(--color-ink-850);
+  --xy-minimap-mask-background-color: rgb(7 8 12 / 0.6);
+  --xy-node-boxshadow-selected: none;
+  --xy-selection-background-color: rgb(129 140 248 / 0.08);
+  --xy-selection-border: 1px dashed var(--color-accent-500);
+}
+
+.svelte-flow .svelte-flow__node-step {
+  padding: 0;
+  border: none;
+  background: transparent;
+  border-radius: 12px;
+}
+
+.svelte-flow__handle {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--color-ink-900);
+}
+
+.svelte-flow__attribution {
+  background: transparent;
+}
+.svelte-flow__attribution a {
+  color: var(--color-ink-500);
+}
