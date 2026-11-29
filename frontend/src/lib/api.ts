@@ -1,0 +1,163 @@
+// The NeuroFlow server API (see src/neuroflow/server.py).
+
+export interface ProjectInfo {
+  root: string;
+  name: string;
+  files: Record<'cameras' | 'frames' | 'agents' | 'workflows', string | null>;
+  cameras: string[];
+  frames: string[];
+  agents: string[];
+  workflows: string[];
+  recordings: { path: string; size: number }[];
+  errors: Record<string, string>;
+}
+
+export interface Info {
+  neuroflow: string;
+  opennve: string | null;
+  python: string;
+  platform: string;
+  project: { root: string; name: string };
+}
+
+export interface ConnectedCamera {
+  model: string;
+  device_name: string;
+  serial: string | null;
+  connection: string;
+  address: string;
+  error: string | null;
+  name: string | null;
+}
+
+export interface Cameras {
+  connected: ConnectedCamera[];
+  configured: { name: string; model: string; serial: string | null }[];
+  error: string | null;
+}
+
+export interface LiveSettings {
+  source: { camera: string | { model: string; serial: string | null } } | { recording: string; loop?: boolean; speed?: number };
+  window_ms?: number | null;
+  frame?: string | null;
+  agent?: string | null;
+  tiles?: boolean;
+}
+
+export interface LiveStatus {
+  running: boolean;
+  source: string | null;
+  error: string | null;
+  finished?: boolean;
+  frames?: number;
+  statistics: Record<string, unknown>;
+}
+
+export interface StepParameter {
+  name: string;
+  default: unknown;
+  kind: 'bool' | 'int' | 'float' | 'str' | 'json' | 'any';
+  reference: 'frame' | 'agent' | 'cameras' | null;
+  choices: string[] | null;
+}
+
+export interface StepType {
+  type: string;
+  kind: 'source' | 'process' | 'sink';
+  summary: string;
+  description: string;
+  parameters: StepParameter[];
+  max_threads: number | null;
+  default_threads: number | string;
+}
+
+export type StepConfig = { type: string; [key: string]: unknown };
+
+export interface WorkflowConfig {
+  name: string;
+  steps: StepConfig[];
+  [key: string]: unknown;
+}
+
+export interface Layout {
+  [workflow: string]: { positions: [number, number][] };
+}
+
+export interface StepStatistics {
+  name: string;
+  threads: number;
+  items: number;
+  dropped: number;
+  seconds: number;
+  mean_ms: number | null;
+  [key: string]: unknown;
+}
+
+export interface RunStatus {
+  name: string;
+  running: boolean;
+  error: string | null;
+  started: number;
+  finished: number | null;
+  statistics: { workflow: string; seconds: number | null; steps: StepStatistics[] };
+  log: string[];
+}
+
+async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const response = await fetch(url, {
+    method,
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await response.text();
+  const data = text ? JSON.parse(text) : null;
+  if (!response.ok) {
+    const detail = data && typeof data.detail === 'string' ? data.detail : response.statusText;
+    throw new Error(detail);
+  }
+  return data as T;
+}
+
+export const api = {
+  info: () => request<Info>('GET', '/api/info'),
+  project: () => request<ProjectInfo>('GET', '/api/project'),
+  cameras: () => request<Cameras>('GET', '/api/cameras'),
+  liveStart: (settings: LiveSettings) => request<LiveStatus>('POST', '/api/live/start', settings),
+  liveStop: () => request<LiveStatus>('POST', '/api/live/stop'),
+  liveStatus: () => request<LiveStatus>('GET', '/api/live/status'),
+  steps: () => request<StepType[]>('GET', '/api/steps'),
+  workflows: () => request<{ path: string; workflows: WorkflowConfig[]; layout: Layout }>('GET', '/api/workflows'),
+  saveWorkflows: (workflows: WorkflowConfig[], layout: Layout) =>
+    request<{ path: string; saved: number }>('PUT', '/api/workflows', { workflows, layout }),
+  runStart: (name: string) => request<RunStatus>('POST', `/api/workflows/${encodeURIComponent(name)}/start`),
+  runStop: (name: string) => request<RunStatus>('POST', `/api/workflows/${encodeURIComponent(name)}/stop`),
+  runs: () => request<RunStatus[]>('GET', '/api/runs'),
+};
+
+/** Live images: 4 bytes header length (big endian), JSON header, JPEG. Reconnects on its own. */
+export function liveStream(onImage: (header: Record<string, any>, image: Blob) => void): () => void {
+  let socket: WebSocket | null = null;
+  let closed = false;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+
+  const connect = () => {
+    const protocol = location.protocol === 'https:' ? 'wss' : 'ws';
+    socket = new WebSocket(`${protocol}://${location.host}/api/live/stream`);
+    socket.binaryType = 'arraybuffer';
+    socket.onmessage = (event) => {
+      const data = event.data as ArrayBuffer;
+      const length = new DataView(data).getUint32(0);
+      const header = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, length)));
+      onImage(header, new Blob([new Uint8Array(data, 4 + length)], { type: 'image/jpeg' }));
+    };
+    socket.onclose = () => {
+      if (!closed) retry = setTimeout(connect, 1000);
+    };
+  };
+  connect();
+  return () => {
+    closed = true;
+    clearTimeout(retry);
+    socket?.close();
+  };
+}

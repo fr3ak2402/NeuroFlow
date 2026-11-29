@@ -1,0 +1,85 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { Activity, FolderOpen, Workflow } from '@lucide/svelte';
+  import { api, type Info, type ProjectInfo } from './lib/api';
+  import LivePage from './lib/live/LivePage.svelte';
+  import WorkflowsPage from './lib/workflows/WorkflowsPage.svelte';
+  import ProjectPage from './lib/ProjectPage.svelte';
+
+  type Page = 'live' | 'workflows' | 'project';
+  const pages: { id: Page; title: string; short: string; icon: typeof Activity }[] = [
+    { id: 'live', title: 'Live view', short: 'Live', icon: Activity },
+    { id: 'workflows', title: 'Workflows', short: 'Workflows', icon: Workflow },
+    { id: 'project', title: 'Project', short: 'Project', icon: FolderOpen },
+  ];
+
+  const fromHash = (): Page => {
+    const page = location.hash.replace('#/', '') as Page;
+    return pages.some((p) => p.id === page) ? page : 'live';
+  };
+
+  let page = $state<Page>(fromHash());
+  let info = $state<Info | null>(null);
+  let project = $state<ProjectInfo | null>(null);
+  let problem = $state<string | null>(null);
+
+  async function reload() {
+    try {
+      [info, project] = await Promise.all([api.info(), api.project()]);
+      problem = null;
+    } catch (error) {
+      problem = `The NeuroFlow server does not answer: ${(error as Error).message}`;
+    }
+  }
+
+  onMount(() => {
+    reload();
+    const onHash = () => (page = fromHash());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  });
+</script>
+
+<div class="flex h-full">
+  <!-- navigation rail -->
+  <nav class="flex w-[76px] shrink-0 flex-col items-center border-r border-ink-800 bg-ink-950/60 py-4">
+    <img src="/favicon.svg" alt="NeuroFlow" title={`NeuroFlow ${info?.neuroflow ?? ''} · openNVE ${info?.opennve ?? ''}`} class="mb-6 size-9" />
+    <div class="flex flex-col gap-1.5">
+      {#each pages as item (item.id)}
+        <a
+          href={`#/${item.id}`}
+          title={item.title}
+          class={[
+            'flex w-16 flex-col items-center gap-1 rounded-xl px-1 py-2 text-[10px] font-medium transition',
+            page === item.id
+              ? 'bg-ink-800 text-white shadow-inner shadow-black/20'
+              : 'text-ink-400 hover:bg-ink-800/60 hover:text-ink-100',
+          ]}
+        >
+          <item.icon class={['size-5', page === item.id ? 'text-accent-400' : '']} />
+          {item.short}
+        </a>
+      {/each}
+    </div>
+    <div class="mt-auto flex w-full flex-col items-center gap-0.5 px-1 text-center" title={project?.root}>
+      <span class="label text-[9px]">Project</span>
+      <span class="w-full truncate text-[11px] text-ink-200">{project?.name ?? '…'}</span>
+    </div>
+  </nav>
+
+  <!-- page -->
+  <main class="relative min-w-0 flex-1">
+    {#if problem}
+      <div class="absolute inset-x-6 top-6 z-50 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+        {problem}
+      </div>
+    {/if}
+    {#if page === 'live'}
+      <LivePage {project} />
+    {:else if page === 'workflows'}
+      <WorkflowsPage {project} onsaved={reload} />
+    {:else}
+      <ProjectPage {info} {project} onreload={reload} />
+    {/if}
+  </main>
+</div>
