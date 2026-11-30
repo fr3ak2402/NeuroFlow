@@ -314,7 +314,7 @@
           <button
             class={[
               'group flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm transition',
-              item.name === current ? 'bg-ink-800 text-white' : 'text-ink-300 hover:bg-ink-800/60',
+              item.name === current ? 'bg-ink-800 text-ink-50' : 'text-ink-300 hover:bg-ink-800/60',
             ]}
             onclick={() => select(item.name)}
           >

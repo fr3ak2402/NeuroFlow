@@ -107,6 +107,10 @@ export interface RunStatus {
   log: string[];
 }
 
+export interface UserSettings {
+  theme: 'system' | 'light' | 'dark';
+}
+
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   const response = await fetch(url, {
     method,
@@ -137,6 +141,9 @@ export const api = {
   runStart: (name: string) => request<RunStatus>('POST', `/api/workflows/${encodeURIComponent(name)}/start`),
   runStop: (name: string) => request<RunStatus>('POST', `/api/workflows/${encodeURIComponent(name)}/stop`),
   runs: () => request<RunStatus[]>('GET', '/api/runs'),
+  settings: () => request<{ settings: UserSettings; path: string }>('GET', '/api/settings'),
+  saveSettings: (changes: Partial<UserSettings>) =>
+    request<{ settings: UserSettings; path: string }>('PUT', '/api/settings', changes),
 };
 
 /** Live images: 4 bytes header length (big endian), JSON header, JPEG. Reconnects on its own. */

@@ -21,6 +21,8 @@
     GET  /api/models                    model files in the project
     GET  /api/camera-models             camera models with their default driver settings
     POST /api/agents/test               load an agent and run it once
+    GET  /api/settings                  settings of the user (theme, ...)
+    PUT  /api/settings                  change them
 """
 
 from __future__ import annotations
@@ -36,7 +38,7 @@ from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import __version__, configs, workflows
+from . import __version__, configs, settings as user_settings, workflows
 from .live import LiveManager
 from .project import Project
 
@@ -199,6 +201,19 @@ def create_app(project: Project) -> FastAPI:
     @app.get("/api/runs")
     def runs():
         return runner.status()
+
+    # ------------------------------------------------------------------ settings of the user
+
+    @app.get("/api/settings")
+    def settings_get():
+        return {"settings": user_settings.load(), "path": str(user_settings.path())}
+
+    @app.put("/api/settings")
+    def settings_put(changes: dict = Body(...)):
+        try:
+            return {"settings": user_settings.save(changes), "path": str(user_settings.path())}
+        except (ValueError, OSError) as error:
+            raise fail(error)
 
     # ------------------------------------------------------------------ configurations
 
