@@ -61,7 +61,9 @@ class LiveSettings:
     """What the live view shows.
 
     source: {"camera": name} (from cameras.json), {"camera": {"model": ..., "serial": ...}}
-        (a connected camera without configuration) or {"recording": path, "loop": true, "speed": 1.0}.
+        (a connected camera without configuration) or {"recording": path, "loop": true, "speed": 1.0,
+        "start_s": 0} (start_s: position in seconds from the start of the recording; the view can
+        jump while it runs, LiveManager.seek).
     window_ms: length of a time window (None: from the camera configuration / 40 ms).
     frame: frame configuration (frames.json) to show instead of the plain events: time surface,
         binary or count, with the tile grid.
@@ -105,6 +107,8 @@ class LiveSession:
         self.started = time.time()
         self.frames = 0
         self._stop = threading.Event()
+        self._seek: typing.Optional[float] = None  # requested position (s), read by the thread
+        self.duration_s: typing.Optional[float] = None
         self._thread = threading.Thread(target=self._run, name="neuroflow-live", daemon=True)
         self.label = self._label()
 
@@ -129,9 +133,16 @@ class LiveSession:
     def running(self) -> bool:
         return self._thread.is_alive()
 
+    def seek(self, position_s: float) -> None:
+        """Jumps to a position of the recording (seconds from its start) while the view runs."""
+        if "recording" not in self.settings.source:
+            raise ValueError("only recordings have a position")
+        self._seek = max(0.0, float(position_s))
+
     def status(self) -> dict:
         return {
             "running": self.running,
+            "duration_s": self.duration_s,
             "source": self.label,
             "settings": dataclasses.asdict(self.settings),
             "frames": self.frames,
@@ -151,7 +162,7 @@ class LiveSession:
             path = self.project.resolve(source["recording"])
             if not path.is_file():
                 raise ValueError(f"recording not found: {source['recording']}")
-            return opennve.open_recording(path)
+            return opennve.open_recording(path, zero_time=True)
         camera = source["camera"]
         if isinstance(camera, dict):
             return opennve.open_camera(camera)
@@ -164,12 +175,17 @@ class LiveSession:
         try:
             frame_config, agent = self._prepare()
             try:
+                start = float(self.settings.source.get("start_s") or 0) if "recording" in self.settings.source else 0.0
                 while not self._stop.is_set():
                     with self._open() as source:
+                        if "recording" in self.settings.source:
+                            self._position(source, start)
                         self._show(source, frame_config, agent)
                     loop = "recording" in self.settings.source and self.settings.source.get("loop", True)
-                    if not loop:
+                    if not loop and self._seek is None:
                         break
+                    start = self._seek if self._seek is not None else 0.0  # a jump after the end, or the loop
+                    self._seek = None
             finally:
                 if agent is not None:
                     agent.close()
@@ -177,6 +193,18 @@ class LiveSession:
         except Exception as error:  # shown in the user interface
             self.error = f"{type(error).__name__}: {error}"
             traceback.print_exc()
+
+    def _position(self, reader, start_s: float) -> None:
+        """Duration of the recording and the start position (if the reader can seek)."""
+        if not hasattr(reader, "seek"):
+            return
+        try:
+            first, last = reader.time_range()
+            self.duration_s = (last - first) / 1e6
+            if start_s > 0:
+                reader.seek(first + start_s * 1e6)
+        except (NotImplementedError, ValueError):
+            pass
 
     def _prepare(self):
         import opennve
@@ -202,51 +230,66 @@ class LiveSession:
         last = time.perf_counter()
         fps = 0.0
         rate = 0.0
-        for window in source.windows(self.settings.window_ms):
-            if self._stop.is_set():
-                return
-            if first_t is None:
-                first_t = window.start_t
-            if source_kind == "recording":
-                # recordings in real time (or speed times faster)
-                due = wall_start + (window.end_t - first_t) / 1e6 / speed
-                delay = due - time.perf_counter()
-                if delay > 0 and self._stop.wait(delay):
+        while True:
+            jumped = False
+            for window in source.windows(self.settings.window_ms):
+                if self._stop.is_set():
                     return
-            began = time.perf_counter()
-            header: dict = {
-                "source": self.label,
-                "t_s": round((window.end_t - first_t) / 1e6, 3),
-                "window_ms": round((window.end_t - window.start_t) / 1000, 2),
-                "events": len(window),
-                "width": window.width,
-                "height": window.height,
-            }
-            if frame_config is None:
-                image = render.window_image(window)
-            else:
-                if engine is None:
-                    engine = FrameEngine.from_config(frame_config, window.width, window.height)
-                frame = engine.build_window(window)
-                image = render.frame_image(frame, self.settings.tiles)
-                header["frame"] = frame_config.name
-                header["tiles"] = len(frame.tiles)
-                if agent is not None:
-                    result = agent.predict(frame)
-                    header["agent"] = agent.name
-                    header["inference_ms"] = round(result.inference_ms, 2)
-                    header.update(render.draw_results(image, [result], self.settings.detections, self.settings.pixels))
-            jpeg = render.encode_jpeg(image)
-            now = time.perf_counter()
-            elapsed = max(now - last, 1e-6)
-            last = now
-            fps = 1 / elapsed if fps == 0 else 0.9 * fps + 0.1 / elapsed
-            events_per_s = len(window) / max((window.end_t - window.start_t) / 1e6, 1e-6)
-            rate = events_per_s if rate == 0 else 0.9 * rate + 0.1 * events_per_s
-            header.update({"fps": round(fps, 1), "events_per_s": round(rate), "process_ms": round((now - began) * 1000, 1)})
-            self.frames += 1
-            header["frames"] = self.frames
-            self.hub.publish(jpeg, header)
+                if self._seek is not None and hasattr(source, "seek"):
+                    # jump: continue there with new windows, real time from now on (the windows
+                    # already read by this generator are dropped with it)
+                    source.seek(self._seek * 1e6)
+                    self._seek = None
+                    first_t = None
+                    jumped = True
+                    break
+                if first_t is None:
+                    first_t = window.start_t
+                    wall_start = time.perf_counter()
+                if source_kind == "recording":
+                    # recordings in real time (or speed times faster)
+                    due = wall_start + (window.end_t - first_t) / 1e6 / speed
+                    delay = due - time.perf_counter()
+                    if delay > 0 and self._stop.wait(delay):
+                        return
+                began = time.perf_counter()
+                header: dict = {
+                    "source": self.label,
+                    "t_s": round((window.end_t - first_t) / 1e6, 3),
+                    "position_s": round(window.start_t / 1e6, 3) if source_kind == "recording" else None,
+                    "duration_s": self.duration_s,
+                    "window_ms": round((window.end_t - window.start_t) / 1000, 2),
+                    "events": len(window),
+                    "width": window.width,
+                    "height": window.height,
+                }
+                if frame_config is None:
+                    image = render.window_image(window)
+                else:
+                    if engine is None:
+                        engine = FrameEngine.from_config(frame_config, window.width, window.height)
+                    frame = engine.build_window(window)
+                    image = render.frame_image(frame, self.settings.tiles)
+                    header["frame"] = frame_config.name
+                    header["tiles"] = len(frame.tiles)
+                    if agent is not None:
+                        result = agent.predict(frame)
+                        header["agent"] = agent.name
+                        header["inference_ms"] = round(result.inference_ms, 2)
+                        header.update(render.draw_results(image, [result], self.settings.detections, self.settings.pixels))
+                jpeg = render.encode_jpeg(image)
+                now = time.perf_counter()
+                elapsed = max(now - last, 1e-6)
+                last = now
+                fps = 1 / elapsed if fps == 0 else 0.9 * fps + 0.1 / elapsed
+                events_per_s = len(window) / max((window.end_t - window.start_t) / 1e6, 1e-6)
+                rate = events_per_s if rate == 0 else 0.9 * rate + 0.1 * events_per_s
+                header.update({"fps": round(fps, 1), "events_per_s": round(rate), "process_ms": round((now - began) * 1000, 1)})
+                self.frames += 1
+                header["frames"] = self.frames
+                self.hub.publish(jpeg, header)
+            if not jumped:
+                return
 
 
 class LiveManager:
@@ -269,6 +312,14 @@ class LiveManager:
     def stop(self) -> dict:
         with self._lock:
             self._stop_session()
+        return self.status()
+
+    def seek(self, position_s: float) -> dict:
+        """Jumps to a position of the running recording (seconds from its start)."""
+        with self._lock:
+            if self.session is None or not self.session.running:
+                raise ValueError("the live view does not run")
+            self.session.seek(position_s)
         return self.status()
 
     DISPLAY = ("tiles", "detections", "pixels")

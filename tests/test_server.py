@@ -56,6 +56,29 @@ def test_live_view_of_a_recording(client):
     assert client.post("/api/live/stop").json()["running"] is False
 
 
+def test_recording_slider(client):
+    """Length of a recording, start at a position, jump while the view runs."""
+    from opennve.recordings.reader import RecordingReader
+
+    if not hasattr(RecordingReader, "seek"):
+        pytest.skip("openNVE without seek() (openNVE PR: recordings time_range and seek)")
+    info = client.get("/api/recordings/info", params={"path": "data/recording.h5"}).json()
+    assert info["seekable"] and 1.99 < info["duration_s"] <= 2.0 and info["width"] == 64
+    assert client.get("/api/recordings/info", params={"path": "missing.h5"}).status_code == 404
+
+    client.post("/api/live/start", json={"source": {"recording": "data/recording.h5", "start_s": 1.5, "loop": False, "speed": 0.25},
+                                         "window_ms": 40})
+    with client.websocket_connect("/api/live/stream") as socket:
+        header, _ = _message(socket.receive_bytes())
+    assert 1.45 <= header["position_s"] <= 1.6 and header["duration_s"] == info["duration_s"]
+    assert client.post("/api/live/seek", json={"position_s": 0.2}).status_code == 200
+    with client.websocket_connect("/api/live/stream") as socket:
+        positions = [_message(socket.receive_bytes())[0]["position_s"] for _ in range(4)]
+    assert min(positions) < 0.6
+    client.post("/api/live/stop")
+    assert client.post("/api/live/seek", json={"position_s": 1}).status_code == 400
+
+
 def test_overlays_change_while_running(client):
     client.post("/api/live/start", json={"source": {"recording": "data/recording.h5", "speed": 4}, "frame": "t16"})
     status = client.post("/api/live/display", json={"detections": False, "tiles": False}).json()
