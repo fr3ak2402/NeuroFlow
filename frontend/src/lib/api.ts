@@ -42,7 +42,11 @@ export interface LiveSettings {
   frame?: string | null;
   agent?: string | null;
   tiles?: boolean;
+  detections?: boolean;
+  pixels?: boolean;
 }
+
+export type LiveDisplay = Pick<LiveSettings, 'tiles' | 'detections' | 'pixels'>;
 
 export interface LiveStatus {
   running: boolean;
@@ -125,6 +129,7 @@ export const api = {
   liveStart: (settings: LiveSettings) => request<LiveStatus>('POST', '/api/live/start', settings),
   liveStop: () => request<LiveStatus>('POST', '/api/live/stop'),
   liveStatus: () => request<LiveStatus>('GET', '/api/live/status'),
+  liveDisplay: (display: LiveDisplay) => request<LiveStatus>('POST', '/api/live/display', display),
   steps: () => request<StepType[]>('GET', '/api/steps'),
   workflows: () => request<{ path: string; workflows: WorkflowConfig[]; layout: Layout }>('GET', '/api/workflows'),
   saveWorkflows: (workflows: WorkflowConfig[], layout: Layout) =>

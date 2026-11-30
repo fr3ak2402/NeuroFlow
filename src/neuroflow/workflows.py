@@ -77,10 +77,11 @@ def step_catalog() -> list[dict]:
 @register_step("preview")
 class PreviewStep(Step):
     """Shows the items in the NeuroFlow live view: the frame of a frame configuration (or the
-    events) of each window, with the results of an agent. Passes the items on unchanged.
+    events) of each window, with the results of an agent. tiles: tile grid; detections: the
+    tiles the agents selected; pixels: their target pixels. Passes the items on unchanged.
     Only in NeuroFlow (a workflow with this step needs NeuroFlow to run)."""
 
-    PARAMETERS = {"frame": None, "agent": None, "tiles": True}
+    PARAMETERS = {"frame": None, "agent": None, "tiles": True, "detections": True, "pixels": True}
     MAX_THREADS = 1
     ORDERED = True
 
@@ -109,7 +110,7 @@ class PreviewStep(Step):
             if self.params["agent"]:
                 results = {k: v for k, v in results.items() if k == self.params["agent"]}
             if results:
-                header.update(render.draw_results(image, results.values()))
+                header.update(render.draw_results(image, results.values(), self.params["detections"], self.params["pixels"]))
                 header["inference_ms"] = round(sum(r.inference_ms for r in results.values()), 2)
             now = time.perf_counter()
             elapsed = max(now - self._last, 1e-6)
