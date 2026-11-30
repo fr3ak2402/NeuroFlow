@@ -56,6 +56,36 @@ def test_live_view_of_a_recording(client):
     assert client.post("/api/live/stop").json()["running"] is False
 
 
+def test_overlays_change_while_running(client):
+    client.post("/api/live/start", json={"source": {"recording": "data/recording.h5", "speed": 4}, "frame": "t16"})
+    status = client.post("/api/live/display", json={"detections": False, "tiles": False}).json()
+    assert status["settings"]["detections"] is False and status["settings"]["tiles"] is False
+    assert status["settings"]["pixels"] is True and status["running"]
+    assert client.post("/api/live/display", json={"frame": "x"}).status_code == 400
+    assert client.post("/api/live/display", json={"pixels": "no"}).status_code == 400
+    client.post("/api/live/stop")
+
+
+def test_draw_results_switches():
+    """Detected tiles and target pixels are drawn only when switched on; the counts stay."""
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from neuroflow import render
+
+    pixels = np.zeros(2, dtype=[("x", "<u2"), ("y", "<u2")])
+    pixels["x"], pixels["y"] = [3, 4], [5, 6]
+    tile = SimpleNamespace(x=0, y=0, width=16, height=16)
+    result = SimpleNamespace(predictions=[SimpleNamespace(selected=True, pixels=pixels, tile=tile, label=None)])
+    for tiles, target in ((True, True), (False, True), (True, False), (False, False)):
+        image = np.zeros((32, 32, 3), np.uint8)
+        counts = render.draw_results(image, [result], tiles, target)
+        assert counts["selected_tiles"] == 1 and counts["target_pixels"] == 2
+        assert (tuple(image[0, 8]) == render.SELECTED_COLOR) == tiles
+        assert (tuple(image[5, 3]) == render.PIXEL_COLOR) == target
+
+
 def test_live_view_errors(client):
     assert client.post("/api/live/start", json={"source": {}}).status_code == 400
     assert client.post("/api/live/start", json={"source": {"recording": "x.h5"}, "colour": 1}).status_code == 400

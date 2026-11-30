@@ -1,20 +1,22 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Activity, FolderOpen, Workflow } from '@lucide/svelte';
+  import { Activity, FolderOpen, SlidersHorizontal, Workflow } from '@lucide/svelte';
   import { api, type Info, type ProjectInfo } from './lib/api';
   import LivePage from './lib/live/LivePage.svelte';
   import WorkflowsPage from './lib/workflows/WorkflowsPage.svelte';
   import ProjectPage from './lib/ProjectPage.svelte';
+  import ConfigPage from './lib/config/ConfigPage.svelte';
 
-  type Page = 'live' | 'workflows' | 'project';
+  type Page = 'live' | 'workflows' | 'config' | 'project';
   const pages: { id: Page; title: string; short: string; icon: typeof Activity }[] = [
     { id: 'live', title: 'Live view', short: 'Live', icon: Activity },
     { id: 'workflows', title: 'Workflows', short: 'Workflows', icon: Workflow },
+    { id: 'config', title: 'Agents, frames and cameras', short: 'Config', icon: SlidersHorizontal },
     { id: 'project', title: 'Project', short: 'Project', icon: FolderOpen },
   ];
 
   const fromHash = (): Page => {
-    const page = location.hash.replace('#/', '') as Page;
+    const page = location.hash.replace('#/', '').split('?')[0] as Page;
     return pages.some((p) => p.id === page) ? page : 'live';
   };
 
@@ -78,6 +80,8 @@
       <LivePage {project} />
     {:else if page === 'workflows'}
       <WorkflowsPage {project} onsaved={reload} />
+    {:else if page === 'config'}
+      <ConfigPage {project} onsaved={reload} />
     {:else}
       <ProjectPage {info} {project} onreload={reload} />
     {/if}

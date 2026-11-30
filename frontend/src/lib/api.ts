@@ -42,7 +42,11 @@ export interface LiveSettings {
   frame?: string | null;
   agent?: string | null;
   tiles?: boolean;
+  detections?: boolean;
+  pixels?: boolean;
 }
+
+export type LiveDisplay = Pick<LiveSettings, 'tiles' | 'detections' | 'pixels'>;
 
 export interface LiveStatus {
   running: boolean;
@@ -125,6 +129,7 @@ export const api = {
   liveStart: (settings: LiveSettings) => request<LiveStatus>('POST', '/api/live/start', settings),
   liveStop: () => request<LiveStatus>('POST', '/api/live/stop'),
   liveStatus: () => request<LiveStatus>('GET', '/api/live/status'),
+  liveDisplay: (display: LiveDisplay) => request<LiveStatus>('POST', '/api/live/display', display),
   steps: () => request<StepType[]>('GET', '/api/steps'),
   workflows: () => request<{ path: string; workflows: WorkflowConfig[]; layout: Layout }>('GET', '/api/workflows'),
   saveWorkflows: (workflows: WorkflowConfig[], layout: Layout) =>
@@ -161,3 +166,51 @@ export function liveStream(onImage: (header: Record<string, any>, image: Blob) =
     socket?.close();
   };
 }
+
+// ------------------------------------------------------------------ configurations
+
+export type ConfigKind = 'agents' | 'frames' | 'cameras';
+
+export interface SchemaField {
+  name: string;
+  kind: 'bool' | 'int' | 'float' | 'str' | 'list' | 'object' | 'json' | 'settings';
+  nullable: boolean;
+  required?: boolean;
+  numeric?: boolean;
+  default: unknown;
+  choices: (string | number)[] | null;
+  doc: string;
+  item?: string;
+  length?: number;
+  schema?: Schema;
+  enabled_by_default?: boolean;
+}
+
+export interface Schema {
+  name: string;
+  doc: string;
+  fields: SchemaField[];
+}
+
+export type ConfigItem = Record<string, unknown>;
+
+export interface AgentTest {
+  name: string;
+  device: string;
+  input: { shape: (number | null)[]; dtype: string; name: string };
+  outputs: { shape: number[]; dtype: string }[];
+  load_ms: number;
+  predict_ms: number;
+  tested_shape: number[];
+}
+
+export const configApi = {
+  schemas: () => request<Record<ConfigKind, Schema>>('GET', '/api/schemas'),
+  cameraModels: () => request<{ id: string; name: string; settings: Record<string, unknown> }[]>('GET', '/api/camera-models'),
+  models: () => request<{ path: string; project_path: string; size: number | null }[]>('GET', '/api/models'),
+  list: (kind: ConfigKind) => request<{ path: string; exists: boolean; items: ConfigItem[] }>('GET', `/api/config/${kind}`),
+  save: (kind: ConfigKind, items: ConfigItem[]) => request<{ path: string; saved: number }>('PUT', `/api/config/${kind}`, { items }),
+  check: (kind: ConfigKind, item: ConfigItem) =>
+    request<{ ok: boolean; error: string | null; normalized: ConfigItem | null }>('POST', `/api/config/${kind}/check`, { item }),
+  testAgent: (item: ConfigItem) => request<AgentTest>('POST', '/api/agents/test', { item }),
+};
