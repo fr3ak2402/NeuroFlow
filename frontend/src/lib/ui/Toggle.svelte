@@ -1,9 +1,12 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
+
   let {
     checked = $bindable(false),
     label,
     onchange,
-  }: { checked?: boolean; label?: string; onchange?: (checked: boolean) => void } = $props();
+    children,
+  }: { checked?: boolean; label?: string; onchange?: (checked: boolean) => void; children?: Snippet } = $props();
 </script>
 
 <label class="flex w-fit cursor-pointer select-none items-center gap-2.5 text-sm text-ink-300">
@@ -25,5 +28,5 @@
       class={['absolute top-0.5 size-3.5 rounded-full bg-white shadow transition-all', checked ? 'left-[18px]' : 'left-0.5']}
     ></span>
   </button>
-  {#if label}{label}{/if}
+  {#if children}{@render children()}{:else if label}{label}{/if}
 </label>
