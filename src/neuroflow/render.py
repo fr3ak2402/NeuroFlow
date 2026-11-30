@@ -29,11 +29,12 @@ def frame_image(frame, tiles: bool = True) -> np.ndarray:
     return image
 
 
-def draw_results(image: np.ndarray, results: typing.Iterable) -> dict:
+def draw_results(image: np.ndarray, results: typing.Iterable, tiles: bool = True, pixels: bool = True) -> dict:
     """Draws the selected predictions of agent results (openNVE AgentResult) into the image:
-    selected tiles framed, target pixels of segmentation agents coloured. Returns counts."""
+    selected tiles framed (tiles), target pixels of segmentation agents coloured (pixels).
+    Returns the counts (also of what is not drawn)."""
     selected_tiles = 0
-    pixels = 0
+    target_pixels = 0
     labels: dict[str, int] = {}
     height, width = image.shape[:2]
     for result in results:
@@ -41,17 +42,19 @@ def draw_results(image: np.ndarray, results: typing.Iterable) -> dict:
             if not prediction.selected:
                 continue
             if prediction.pixels is not None and len(prediction.pixels):
-                xs = np.clip(prediction.pixels["x"].astype(np.intp), 0, width - 1)
-                ys = np.clip(prediction.pixels["y"].astype(np.intp), 0, height - 1)
-                image[ys, xs] = PIXEL_COLOR
-                pixels += len(prediction.pixels)
+                if pixels:
+                    xs = np.clip(prediction.pixels["x"].astype(np.intp), 0, width - 1)
+                    ys = np.clip(prediction.pixels["y"].astype(np.intp), 0, height - 1)
+                    image[ys, xs] = PIXEL_COLOR
+                target_pixels += len(prediction.pixels)
             if prediction.tile is not None:
-                tile = prediction.tile
-                _rectangle(image, tile.x, tile.y, tile.width, tile.height, SELECTED_COLOR, thickness=2)
+                if tiles:
+                    tile = prediction.tile
+                    _rectangle(image, tile.x, tile.y, tile.width, tile.height, SELECTED_COLOR, thickness=2)
                 selected_tiles += 1
             if prediction.label:
                 labels[prediction.label] = labels.get(prediction.label, 0) + 1
-    return {"selected_tiles": selected_tiles, "target_pixels": pixels, "labels": labels}
+    return {"selected_tiles": selected_tiles, "target_pixels": target_pixels, "labels": labels}
 
 
 def _rectangle(image: np.ndarray, x: int, y: int, w: int, h: int, color, thickness: int = 1) -> None:

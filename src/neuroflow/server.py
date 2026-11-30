@@ -5,6 +5,7 @@
     GET  /api/cameras                   connected and configured cameras
     POST /api/live/start                start the live view (see live.LiveSettings)
     POST /api/live/stop                 stop it
+    POST /api/live/display              show or hide tile grid, detected tiles, target pixels (while running)
     GET  /api/live/status               state and statistics
     WS   /api/live/stream               images: 4 bytes header length, JSON header, JPEG
     GET  /api/steps                     step types for the workflow editor
@@ -131,6 +132,13 @@ def create_app(project: Project) -> FastAPI:
     @app.post("/api/live/stop")
     def live_stop():
         return live.stop()
+
+    @app.post("/api/live/display")
+    def live_display(changes: dict = Body(...)):
+        try:
+            return live.display(changes)
+        except ValueError as error:
+            raise fail(error)
 
     @app.get("/api/live/status")
     def live_status():

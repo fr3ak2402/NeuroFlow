@@ -19,6 +19,8 @@
   const linked = new URLSearchParams(location.hash.split('?')[1] ?? '');
   let agent = $state(linked.get('agent') ?? '');
   let tiles = $state(true);
+  let detections = $state(true);
+  let pixels = $state(true);
 
   let status = $state<LiveStatus | null>(null);
   let header = $state<Record<string, any>>({});
@@ -83,7 +85,7 @@
       const [, model, serial] = camera.split(':');
       source = { camera: { model, serial: serial || null } };
     }
-    return { source, window_ms: windowMs || null, frame: frame || null, agent: agent || null, tiles };
+    return { source, window_ms: windowMs || null, frame: frame || null, agent: agent || null, tiles, detections, pixels };
   }
 
   async function start() {
@@ -96,6 +98,16 @@
       message = (error as Error).message;
     } finally {
       busy = false;
+    }
+  }
+
+  // overlays change at once, without restarting the view
+  async function display(change: { tiles?: boolean; detections?: boolean; pixels?: boolean }) {
+    if (!running) return;
+    try {
+      await api.liveDisplay(change);
+    } catch (error) {
+      message = (error as Error).message;
     }
   }
 
@@ -245,7 +257,18 @@
             {#each project?.agents ?? [] as name}<option value={name}>{name}</option>{/each}
           </select>
         </label>
-        <Toggle bind:checked={tiles} label="Tile grid" />
+        <div class="flex flex-col gap-2.5 rounded-lg border border-ink-700/70 bg-ink-900/50 p-3">
+          <div class="label">Overlays</div>
+          <Toggle bind:checked={tiles} label="Tile grid" onchange={(on) => display({ tiles: on })} />
+          <div class={['flex flex-col gap-2.5', !agent && 'pointer-events-none opacity-40']} title={agent ? '' : 'Choose an agent'}>
+            <Toggle bind:checked={detections} onchange={(on) => display({ detections: on })}>
+              <span class="flex items-center gap-2"><span class="size-2.5 rounded-sm ring-2 ring-amber-400"></span>Detected tiles</span>
+            </Toggle>
+            <Toggle bind:checked={pixels} onchange={(on) => display({ pixels: on })}>
+              <span class="flex items-center gap-2"><span class="size-2.5 rounded-sm bg-pink-500"></span>Target pixels</span>
+            </Toggle>
+          </div>
+        </div>
       </section>
 
       <div class="mt-auto flex flex-col gap-3">

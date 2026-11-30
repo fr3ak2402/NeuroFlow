@@ -65,8 +65,11 @@ class LiveSettings:
     window_ms: length of a time window (None: from the camera configuration / 40 ms).
     frame: frame configuration (frames.json) to show instead of the plain events: time surface,
         binary or count, with the tile grid.
-    agent: agent (agents.json) whose results are drawn: selected tiles and target pixels.
-    tiles: draw the tile grid.
+    agent: agent (agents.json) whose results are drawn.
+    tiles: draw the tile grid (grey).
+    detections: frame the tiles the agent selected (yellow).
+    pixels: colour the target pixels of a segmentation agent (pink).
+    tiles, detections and pixels can be changed while the view runs (LiveManager.display).
     """
 
     source: dict
@@ -74,6 +77,8 @@ class LiveSettings:
     frame: typing.Optional[str] = None
     agent: typing.Optional[str] = None
     tiles: bool = True
+    detections: bool = True
+    pixels: bool = True
 
     @classmethod
     def from_dict(cls, data: dict) -> "LiveSettings":
@@ -230,7 +235,7 @@ class LiveSession:
                     result = agent.predict(frame)
                     header["agent"] = agent.name
                     header["inference_ms"] = round(result.inference_ms, 2)
-                    header.update(render.draw_results(image, [result]))
+                    header.update(render.draw_results(image, [result], self.settings.detections, self.settings.pixels))
             jpeg = render.encode_jpeg(image)
             now = time.perf_counter()
             elapsed = max(now - last, 1e-6)
@@ -264,6 +269,21 @@ class LiveManager:
     def stop(self) -> dict:
         with self._lock:
             self._stop_session()
+        return self.status()
+
+    DISPLAY = ("tiles", "detections", "pixels")
+
+    def display(self, changes: dict) -> dict:
+        """Changes what is drawn (tiles, detections, pixels) without restarting the view."""
+        unknown = set(changes) - set(self.DISPLAY)
+        if unknown:
+            raise ValueError(f"only {', '.join(self.DISPLAY)} can be changed while the view runs, not {', '.join(sorted(unknown))}")
+        if any(not isinstance(value, bool) for value in changes.values()):
+            raise ValueError("tiles, detections and pixels are true or false")
+        with self._lock:
+            if self.session is not None:
+                for key, value in changes.items():
+                    setattr(self.session.settings, key, value)
         return self.status()
 
     def _stop_session(self) -> None:
