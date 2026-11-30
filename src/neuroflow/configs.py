@@ -274,9 +274,10 @@ def save_items(project: Project, kind: str, items: list[dict]) -> pathlib.Path:
     return path
 
 
-def model_files(project: Project, depth: int = 5, limit: int = 300) -> list[dict]:
+def model_files(project: Project, depth: int = 5, limit: int = 300, weights: bool = False) -> list[dict]:
     """Model files and SavedModel folders in the project: path relative to the agents file (as
-    written in agents.json) and to the project folder."""
+    written in agents.json) and to the project folder. weights: also weight files (.weights.h5,
+    "weights": true in the entry)."""
     base = project.path_of("agents").parent
     found = []
 
@@ -303,6 +304,9 @@ def model_files(project: Project, depth: int = 5, limit: int = 300) -> list[dict
                     found.append({"path": relative(entry), "project_path": project.relative(entry), "size": None})
                 else:
                     walk(entry, level + 1)
+            elif weights and entry.name.endswith(".weights.h5"):
+                found.append({"path": relative(entry), "project_path": project.relative(entry), "size": entry.stat().st_size,
+                              "weights": True})
             elif entry.suffix.lower() in MODEL_SUFFIXES and not entry.name.endswith(".weights.h5") and (
                 entry.suffix.lower() != ".h5" or _is_keras_h5(entry)
             ):
@@ -360,3 +364,23 @@ def test_agent(project: Project, item: dict) -> dict:
         }
     finally:
         agent.close()
+
+
+def use_model(project: Project, agent: str, model: str, new_name: typing.Optional[str] = None) -> dict:
+    """Sets the model of an agent (model relative to the agents file), or adds a copy of the
+    agent named new_name with this model. Returns the saved item."""
+    items = load_items(project, "agents")
+    for item in items:
+        if item.get("name") == agent:
+            break
+    else:
+        raise ValueError(f"no agent named {agent!r}")
+    if new_name:
+        if any(other.get("name") == new_name for other in items):
+            raise ValueError(f"an agent named {new_name!r} exists already")
+        item = {**item, "name": new_name, "model": model}
+        items.append(item)
+    else:
+        item["model"] = model
+    save_items(project, "agents", items)
+    return item
