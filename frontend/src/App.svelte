@@ -1,11 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Activity, FolderOpen, SlidersHorizontal, Workflow } from '@lucide/svelte';
+  import { Activity, FolderOpen, Settings, SlidersHorizontal, Workflow } from '@lucide/svelte';
   import { api, type Info, type ProjectInfo } from './lib/api';
   import LivePage from './lib/live/LivePage.svelte';
   import WorkflowsPage from './lib/workflows/WorkflowsPage.svelte';
   import ProjectPage from './lib/ProjectPage.svelte';
   import ConfigPage from './lib/config/ConfigPage.svelte';
+  import SettingsDialog from './lib/SettingsDialog.svelte';
+  import { initTheme } from './lib/theme.svelte';
 
   type Page = 'live' | 'workflows' | 'config' | 'project';
   const pages: { id: Page; title: string; short: string; icon: typeof Activity }[] = [
@@ -24,6 +26,7 @@
   let info = $state<Info | null>(null);
   let project = $state<ProjectInfo | null>(null);
   let problem = $state<string | null>(null);
+  let settingsOpen = $state(false);
 
   async function reload() {
     try {
@@ -35,6 +38,7 @@
   }
 
   onMount(() => {
+    initTheme();
     reload();
     const onHash = () => (page = fromHash());
     window.addEventListener('hashchange', onHash);
@@ -54,7 +58,7 @@
           class={[
             'flex w-16 flex-col items-center gap-1 rounded-xl px-1 py-2 text-[10px] font-medium transition',
             page === item.id
-              ? 'bg-ink-800 text-white shadow-inner shadow-black/20'
+              ? 'bg-ink-800 text-ink-50 shadow-inner shadow-black/10'
               : 'text-ink-400 hover:bg-ink-800/60 hover:text-ink-100',
           ]}
         >
@@ -63,7 +67,14 @@
         </a>
       {/each}
     </div>
-    <div class="mt-auto flex w-full flex-col items-center gap-0.5 px-1 text-center" title={project?.root}>
+    <button
+      class="mt-auto mb-4 flex w-16 flex-col items-center gap-1 rounded-xl px-1 py-2 text-[10px] font-medium text-ink-400 transition hover:bg-ink-800/60 hover:text-ink-100"
+      title="Settings"
+      onclick={() => (settingsOpen = true)}
+    >
+      <Settings class="size-5" />Settings
+    </button>
+    <div class="flex w-full flex-col items-center gap-0.5 px-1 text-center" title={project?.root}>
       <span class="label text-[9px]">Project</span>
       <span class="w-full truncate text-[11px] text-ink-200">{project?.name ?? '…'}</span>
     </div>
@@ -87,3 +98,7 @@
     {/if}
   </main>
 </div>
+
+{#if settingsOpen}
+  <SettingsDialog {info} onclose={() => (settingsOpen = false)} />
+{/if}

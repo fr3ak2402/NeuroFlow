@@ -2,12 +2,14 @@
 @import '@xyflow/svelte/dist/style.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
+@custom-variant light (&:where(.light, .light *));
 
 @theme {
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --color-ink-950: #07080c;
+  --color-ink-50: #ffffff; /* strongest text */
   --color-ink-900: #0b0d12;
   --color-ink-850: #10131a;
   --color-ink-800: #151922;
@@ -27,6 +29,44 @@
   --color-source: #34d399;
   --color-process: #818cf8;
   --color-sink: #fb923c;
+}
+
+:root {
+  --neuroflow-mask: rgb(7 8 12 / 0.65);
+  color-scheme: dark;
+}
+
+/* light theme: the same names, the scale turned around (ink-950 the lightest background,
+   ink-50 the darkest text), and darker status colours for text on light backgrounds */
+:root.light {
+  color-scheme: light;
+  --neuroflow-mask: rgb(226 230 238 / 0.7);
+  --color-ink-950: #eceff5;
+  --color-ink-900: #f6f7fa;
+  --color-ink-850: #ffffff;
+  --color-ink-800: #e7ebf1;
+  --color-ink-700: #d9dee7;
+  --color-ink-600: #c3cad6;
+  --color-ink-500: #959eb0;
+  --color-ink-400: #687185;
+  --color-ink-300: #4a5367;
+  --color-ink-200: #333a4c;
+  --color-ink-100: #191e2a;
+  --color-ink-50: #0b0e14;
+  --color-accent-300: #4338ca;
+  --color-accent-400: #4f46e5;
+  --color-emerald-200: #047857;
+  --color-emerald-300: #047857;
+  --color-emerald-400: #059669;
+  --color-rose-100: #9f1239;
+  --color-rose-200: #be123c;
+  --color-rose-300: #be123c;
+  --color-amber-200: #b45309;
+  --color-amber-300: #b45309;
+  --color-amber-400: #d97706;
+  --color-source: #059669;
+  --color-process: #6366f1;
+  --color-sink: #ea580c;
 }
 
 html,
@@ -92,7 +132,7 @@ body {
   --xy-controls-button-color: var(--color-ink-200);
   --xy-controls-button-border-color: var(--color-ink-700);
   --xy-minimap-background-color: var(--color-ink-850);
-  --xy-minimap-mask-background-color: rgb(7 8 12 / 0.6);
+  --xy-minimap-mask-background-color: var(--neuroflow-mask);
   --xy-node-boxshadow-selected: none;
   --xy-selection-background-color: rgb(129 140 248 / 0.08);
   --xy-selection-border: 1px dashed var(--color-accent-500);

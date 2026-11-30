@@ -140,6 +140,18 @@ def test_invalid_workflows_are_refused(client, project):
     assert client.post("/api/workflows/missing/start").status_code == 404
 
 
+def test_user_settings(client, user_settings):
+    data = client.get("/api/settings").json()
+    assert data["settings"] == {"theme": "system"} and data["path"].startswith(str(user_settings))
+    assert client.put("/api/settings", json={"theme": "light"}).json()["settings"]["theme"] == "light"
+    assert json.loads((user_settings / "settings.json").read_text()) == {"theme": "light"}
+    assert client.get("/api/settings").json()["settings"]["theme"] == "light"
+    assert client.put("/api/settings", json={"theme": "pink"}).status_code == 400
+    assert client.put("/api/settings", json={"colour": 1}).status_code == 400
+    (user_settings / "settings.json").write_text("{broken")
+    assert client.get("/api/settings").json()["settings"] == {"theme": "system"}
+
+
 def test_frontend_or_hint(client):
     response = client.get("/")
     assert response.status_code == 200 and "NeuroFlow" in response.text
