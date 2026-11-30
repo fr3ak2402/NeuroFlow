@@ -118,6 +118,31 @@ body {
     text-ink-200;
 }
 
+/* the recording slider */
+.slider {
+  background: linear-gradient(
+    to right,
+    var(--color-accent-500) var(--progress, 0%),
+    var(--color-ink-700) var(--progress, 0%)
+  );
+}
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 3px solid var(--color-accent-500);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+}
+.slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 3px solid var(--color-accent-500);
+}
+
 /* Svelte Flow in the dark theme */
 .svelte-flow {
   --xy-background-color: var(--color-ink-900);

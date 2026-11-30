@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Camera, CircleStop, FileVideo, Play, RefreshCw, Radio } from '@lucide/svelte';
-  import { api, liveStream, type Cameras, type LiveSettings, type LiveStatus, type ProjectInfo } from '../api';
+  import { Camera, CircleStop, FileVideo, Play, RefreshCw, Radio, SkipBack } from '@lucide/svelte';
+  import { api, liveStream, type Cameras, type LiveSettings, type LiveStatus, type ProjectInfo, type RecordingInfo } from '../api';
   import Stat from '../ui/Stat.svelte';
   import Toggle from '../ui/Toggle.svelte';
 
@@ -23,6 +23,13 @@
   let pixels = $state(true);
 
   let status = $state<LiveStatus | null>(null);
+
+  // the recording slider: before Start the start position, while playing the position
+  let info = $state<RecordingInfo | null>(null);
+  let measuring = $state(false);
+  let startPosition = $state(0);
+  let dragging = $state<number | null>(null);
+  let playing = $state<string | null>(null); // the recording the running view plays
   let header = $state<Record<string, any>>({});
   let busy = $state(false);
   let message = $state<string | null>(null);
@@ -58,6 +65,50 @@
   });
 
   const running = $derived(status?.running ?? false);
+  const playingThis = $derived(running && playing === recording && kind === 'recording');
+  const sliderValue = $derived(
+    dragging ?? (playingThis && typeof header.position_s === 'number' ? header.position_s : startPosition),
+  );
+
+  // length of the chosen recording (.raw files are decoded once for it)
+  let infoTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    const path = recording;
+    clearTimeout(infoTimer);
+    info = null;
+    startPosition = 0;
+    if (kind !== 'recording' || !path) return;
+    infoTimer = setTimeout(async () => {
+      measuring = true;
+      try {
+        const answer = await api.recordingInfo(path);
+        if (path === recording) info = answer;
+      } catch {
+        info = null;
+      } finally {
+        measuring = false;
+      }
+    }, 300);
+  });
+
+  function clock(seconds: number) {
+    const minutes = Math.floor(seconds / 60);
+    const rest = seconds - minutes * 60;
+    return `${minutes}:${rest.toFixed(1).padStart(4, '0')}`;
+  }
+
+  async function jump(position: number) {
+    dragging = null;
+    if (playingThis) {
+      try {
+        await api.liveSeek(position);
+      } catch (error) {
+        message = (error as Error).message;
+      }
+    } else {
+      startPosition = position;
+    }
+  }
   const stale = $derived(running && lastImage > 0 && now - lastImage > 3000);
 
   $effect(() => {
@@ -78,7 +129,7 @@
   function settings(): LiveSettings {
     let source: LiveSettings['source'];
     if (kind === 'recording') {
-      source = { recording, loop, speed };
+      source = { recording, loop, speed, start_s: startPosition };
     } else if (camera.startsWith('name:')) {
       source = { camera: camera.slice(5) };
     } else {
@@ -94,6 +145,7 @@
     header = {};
     try {
       status = await api.liveStart(settings());
+      playing = kind === 'recording' ? recording : null;
     } catch (error) {
       message = (error as Error).message;
     } finally {
@@ -323,6 +375,42 @@
           </div>
         {/if}
       </div>
+
+      {#if kind === 'recording' && (info?.seekable || measuring)}
+        <div class="flex items-center gap-3 border-t border-ink-800 bg-ink-900 px-5 py-2.5">
+          <button
+            class="rounded-md p-1.5 text-ink-400 transition hover:bg-ink-800 hover:text-ink-100"
+            title="To the start"
+            disabled={!info}
+            onclick={() => jump(0)}
+          >
+            <SkipBack class="size-4" />
+          </button>
+          {#if info?.duration_s}
+            <input
+              type="range"
+              class="slider h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-full"
+              min="0"
+              max={info.duration_s}
+              step="0.01"
+              value={sliderValue}
+              style={`--progress: ${(sliderValue / info.duration_s) * 100}%`}
+              aria-label="Position in the recording"
+              oninput={(e) => (dragging = Number(e.currentTarget.value))}
+              onchange={(e) => jump(Number(e.currentTarget.value))}
+            />
+            <span class="w-36 shrink-0 text-right font-mono text-xs tabular-nums text-ink-300">
+              {clock(sliderValue)} / {clock(info.duration_s)}
+            </span>
+            {#if !playingThis && startPosition > 0}
+              <span class="chip shrink-0 text-[11px]">starts at {clock(startPosition)}</span>
+            {/if}
+          {:else}
+            <div class="h-1.5 flex-1 animate-pulse rounded-full bg-ink-700"></div>
+            <span class="shrink-0 text-xs text-ink-400">measuring the length…</span>
+          {/if}
+        </div>
+      {/if}
 
       <footer class="grid grid-cols-3 gap-px border-t border-ink-800 bg-ink-800 lg:grid-cols-6">
         <Stat title="Frames / s" value={number(header.fps, 1)} />
