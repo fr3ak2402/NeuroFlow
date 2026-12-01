@@ -112,3 +112,32 @@ def test_use_model(client, project):
     client.post("/api/agents/use-model", json={"agent": "net", "model": "../models/other.keras"})
     agents = json.loads((project / "config" / "agents.json").read_text())["agents"]
     assert agents[0]["model"] == "../models/other.keras"
+
+
+def test_system_summary(client):
+    from neuroflow.system import summary
+
+    info = {
+        "os": {"name": "macOS 27.2.1"}, "machine": "arm64", "python": "3.14.10", "model": None,
+        "processor": "Apple M4 Max", "logical_cpus": 16, "physical_cores": 16, "usable_cpus": 16,
+        "memory": {"total": 48 * 1024 ** 3, "available": None, "limit": None},
+        "gpus": [{"type": "gpu", "name": "Apple M4 Max", "vendor": "Apple", "memory": None, "driver": "40 cores"}],
+        "npus": [{"type": "npu", "name": "Apple Neural Engine", "vendor": "Apple", "memory": None, "driver": None}],
+        "litert": {"version": "2.4.1", "compiled_model": True, "gpu": "Metal", "npu": []},
+        "pytorch": {"installed": False},
+    }
+    result = summary(info, "1.3.0", "335.2026")
+    assert result["text"].splitlines() == [
+        "macOS 27.2.1 (arm64), Python 3.14.10, openNVE 1.3.0 (build 335.2026)",
+        "  processor   Apple M4 Max",
+        "  CPU         16 logical CPUs, 16 physical cores, openNVE uses 16",
+        "  RAM         48.0 GB",
+        "  GPU         Apple M4 Max (40 cores)",
+        "  NPU         Apple Neural Engine",
+        "  LiteRT      2.4.1: GPU via Metal",
+    ]
+    assert result["short"] == "Apple M4 Max, 16 CPUs, 48.0 GB RAM, macOS 27.2.1"
+    # the server: this computer, in the background
+    data = client.get("/api/system?wait=15").json()
+    assert data["ready"] and data.get("error") is None, data
+    assert data["rows"][0][0] in ("model", "processor") and "openNVE" in data["headline"]

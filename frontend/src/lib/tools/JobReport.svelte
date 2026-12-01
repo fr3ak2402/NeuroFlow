@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CircleAlert, CircleCheck, Plus, Radio, Replace } from '@lucide/svelte';
+  import { ChevronDown, CircleAlert, CircleCheck, Cpu, Plus, Radio, Replace } from '@lucide/svelte';
   import { toolsApi, type Job } from '../api';
 
   let { job, agents, onagents }: { job: Job; agents: string[]; onagents?: () => void } = $props();
@@ -269,6 +269,15 @@
     </tbody>
   </table>
   <p class="mt-2 text-xs text-ink-500">{results[0]?.inputs} inputs; agreement: equal classes compared with {results[0]?.requested?.toUpperCase()}.</p>
+  {#if report.system?.short}
+    <details class="group mt-3 rounded-lg border border-ink-800 bg-ink-900/40 px-3 py-2 text-xs">
+      <summary class="flex cursor-pointer list-none items-center gap-2 text-ink-400">
+        <Cpu class="size-3.5 shrink-0" /><span class="truncate">Measured on <span class="text-ink-200">{report.system.short}</span></span>
+        <ChevronDown class="ml-auto size-3.5 shrink-0 transition group-open:rotate-180" />
+      </summary>
+      <pre class="mt-2 overflow-x-auto font-mono text-[11px] leading-relaxed text-ink-300">{report.system.text}</pre>
+    </details>
+  {/if}
   {#if results.some((r) => r.shares && r.ms_per_input != null)}
     {@const single = results.filter((r) => !r.shares && r.ms_per_input != null)}
     {@const best = single.length ? single.reduce((a, b) => (a.ms_per_input <= b.ms_per_input ? a : b)) : null}

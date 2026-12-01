@@ -140,7 +140,16 @@ def benchmark(request: dict) -> int:
     results = benchmark_agent(config, devices, frames=frames, count=params.get("inputs", 0))
     say("")
     say(benchmark_report(results))
-    report({"agent": config.name, "model": str(config.model_path), "results": results})
+    data = {"agent": config.name, "model": str(config.model_path), "results": results}
+    try:  # the computer of the measurement, kept with the report
+        from .system import collect
+
+        data["system"] = collect()
+        say("")
+        say(data["system"]["text"])
+    except Exception:
+        pass
+    report(data)
     return 0
 
 

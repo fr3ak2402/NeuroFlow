@@ -138,7 +138,17 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   return data as T;
 }
 
+export interface SystemSummary {
+  ready: boolean;
+  error?: string | null;
+  headline?: string | null;
+  rows?: [string, string][];
+  short?: string | null;
+  text?: string | null;
+}
+
 export const api = {
+  system: (refresh = false, wait = 10) => request<SystemSummary>('GET', `/api/system?wait=${wait}${refresh ? '&refresh=true' : ''}`),
   info: () => request<Info>('GET', '/api/info'),
   project: () => request<ProjectInfo>('GET', '/api/project'),
   cameras: () => request<Cameras>('GET', '/api/cameras'),
