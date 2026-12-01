@@ -128,6 +128,29 @@ TOOLS: list[dict[str, typing.Any]] = [
         ],
     },
     {
+        "id": "workflow-benchmark",
+        "title": "Workflow benchmark",
+        "summary": "run a workflow once per device setting (CPU, GPU, GPU + CPU, NPU) and compare time and results",
+        "command": "benchmark-workflow",
+        "fields": [
+            {"name": "workflow", "label": "Workflow", "type": "workflow", "required": True,
+             "help": "its agents run on the devices of each setting"},
+            {"name": "settings", "label": "Settings", "type": "choices", "default": ["cpu", "gpu", "gpu+cpu"], "flag": "--settings",
+             "choices": ["cpu", "gpu", "gpu+cpu", "npu", "npu+cpu"],
+             "help": "cpu runs first as the reference; gpu+cpu: GPU and the other CPU cores at the same time"},
+            {"name": "recording", "label": "Recording", "type": "recording", "flag": "--recording",
+             "placeholder": "the workflow's source", "help": "replaces the path of the first step"},
+            {"name": "precision", "label": "GPU precision", "type": "choice", "default": "fp16", "flag": "--precision",
+             "choices": ["fp16", "fp32"], "help": "fp16 is faster; fp32 gives the results of the CPU"},
+            {"name": "quick", "label": "Quick run (first 10 blocks)", "type": "bool", "default": False, "flag": "--quick"},
+            {"name": "skip_model", "label": "Skip the frame and model measurements", "type": "bool", "default": False,
+             "flag": "--skip-model", "advanced": True},
+            {"name": "cpus", "label": "CPU cores", "type": "int", "flag": "--cpus", "placeholder": "all", "advanced": True},
+            {"name": "output", "label": "Output folder", "type": "text", "default": "output", "flag": "--output", "advanced": True,
+             "help": "benchmark_<date>_<time>/ with the files of each setting and benchmark.json"},
+        ],
+    },
+    {
         "id": "check",
         "title": "Check configuration",
         "summary": "validate the configuration files and load the agents' models",
@@ -195,7 +218,11 @@ def clean_params(project: Project, tool_id: str, params: dict) -> dict:
                 raise ValueError(f"{field['label']}: choose from {', '.join(field['choices'])}")
         if kind == "agent" and project.agents is None:
             raise ValueError("the project has no agents.json")
+        if kind == "workflow" and project.workflows is None:
+            raise ValueError("the project has no workflows.json")
         cleaned[name] = value
+    if tool_id == "workflow-benchmark" and project.workflows is None:
+        raise ValueError("the project has no workflows.json")
     if tool_id in ("quantize",) and project.frames is None:
         raise ValueError("the project has no frames.json")
     if tool_id == "benchmark" and not (cleaned.get("devices") or cleaned.get("together")):
@@ -217,6 +244,8 @@ def command_line(project: Project, tool_id: str, params: dict) -> list[str]:
         return argv
     if tool_id in ("quantize", "benchmark"):
         argv.append(rel(project.agents) or "agents.json")
+    if tool_id == "workflow-benchmark":
+        argv.append(rel(project.workflows) or "workflows.json")
     for field in spec["fields"]:
         name = field["name"]
         if name not in params:
@@ -225,6 +254,9 @@ def command_line(project: Project, tool_id: str, params: dict) -> list[str]:
         flag = field.get("flag")
         if name == "agent":
             argv += ["--agent", value]
+            continue
+        if name == "workflow":
+            argv += ["--workflow", value]
             continue
         if tool_id == "benchmark" and name in ("devices", "together"):
             if name == "devices":
@@ -263,7 +295,13 @@ _PHASES = [
     (re.compile(r"before the training"), 0.12),
     (re.compile(r"converting "), 0.90),
     (re.compile(r"comparing the int8"), 0.95),
+    (re.compile(r"^Model alone"), 0.04),
 ]
+
+
+# messages of TensorFlow, XLA and absl: not a stage (the Models page hides them too)
+_SYSTEM = re.compile(r"(WARNING: All log messages|[IWE]\d{4} |=== Source Location|external/|WARNING:absl|WARNING:tensorflow|"
+                     r"INFO: Created TensorFlow|fully_quantize:|\[agent\]|E0000|W0000|I0000)")
 
 
 def _progress_of(line: str) -> typing.Optional[float]:
@@ -355,7 +393,7 @@ class Job:
         fraction = _progress_of(line)
         if fraction is not None:
             self.progress = max(self.progress or 0.0, fraction)
-        if line.strip() and not line.startswith(" "):
+        if line.strip() and not line.startswith(" ") and not _SYSTEM.match(line):
             self.stage = line.strip()[:160]
         with self._lock:
             self.lines.append(line)

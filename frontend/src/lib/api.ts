@@ -251,7 +251,7 @@ export const configApi = {
 export interface ToolField {
   name: string;
   label: string;
-  type: 'agent' | 'frame' | 'recordings' | 'recording' | 'model' | 'network' | 'text' | 'int' | 'float' | 'bool' | 'choice' | 'choices';
+  type: 'agent' | 'workflow' | 'frame' | 'recordings' | 'recording' | 'model' | 'network' | 'text' | 'int' | 'float' | 'bool' | 'choice' | 'choices';
   default?: unknown;
   help?: string;
   required?: boolean;

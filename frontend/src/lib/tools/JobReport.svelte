@@ -299,6 +299,168 @@
       {/if}
     {/each}
   {/if}
+{:else if job.tool === 'workflow-benchmark' && job.report}
+  {@const runs = (report.workflows ?? []) as any[]}
+  {@const comparison = report.comparison ?? {}}
+  {@const slowest = Math.max(...runs.map((r) => r.seconds ?? 0), 0.001)}
+  {@const fastestRun = runs.find((r) => r.setting === comparison.fastest)}
+  <div class="flex flex-col gap-5">
+    {#if fastestRun}
+      <div class="flex items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3">
+        <CircleCheck class="size-5 shrink-0 text-emerald-400" />
+        <div class="min-w-0">
+          <div class="font-medium text-ink-50">Fastest: <span class="font-mono uppercase">{comparison.fastest}</span></div>
+          <div class="text-sm text-ink-300">
+            {comparison.fastest_speedup?.toFixed(2)}× compared with {String(comparison.reference).toUpperCase()} · {fastestRun.seconds.toFixed(1)} s ·
+            {Math.round(fastestRun.tiles_per_second ?? 0).toLocaleString()} tiles/s
+          </div>
+        </div>
+      </div>
+    {/if}
+
+    <div>
+      <div class="label mb-2">Workflow {report.workflow}{comparison.events != null ? ` · ${comparison.events.toLocaleString()} events with ${String(comparison.reference).toUpperCase()}` : ''}</div>
+      <table class="w-full text-sm [&_td]:pr-4 [&_th]:pr-4 [&_th]:whitespace-nowrap [&_td:last-child]:pr-0 [&_th:last-child]:pr-0">
+        <thead>
+          <tr class="text-left text-[11px] uppercase tracking-wider text-ink-500">
+            <th class="pb-1.5 font-medium">Setting</th>
+            <th class="pb-1.5 font-medium">Time</th>
+            <th class="pb-1.5 text-right font-medium">Tiles / s</th>
+            <th class="pb-1.5 text-right font-medium">Speed</th>
+            <th class="pb-1.5 text-right font-medium">Same events</th>
+            <th class="pb-1.5 font-medium">Tiles per device</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each runs as r (r.setting)}
+            {@const devices = Object.entries(r.inputs_per_device ?? {}) as [string, number][]}
+            {@const total = devices.reduce((sum, [, n]) => sum + n, 0) || 1}
+            <tr class={['border-t border-ink-800 align-top', r.setting === comparison.fastest ? 'bg-emerald-500/5' : '']}>
+              <td class="py-2 font-mono whitespace-nowrap uppercase text-ink-100">{r.setting}</td>
+              <td class="py-2">
+                <div class="flex items-center gap-2">
+                  <div class="h-1.5 w-24 overflow-hidden rounded-full bg-ink-800">
+                    <div class={['h-full rounded-full', r.setting === comparison.fastest ? 'bg-emerald-500' : 'bg-accent-500']} style={`width: ${(r.seconds / slowest) * 100}%`}></div>
+                  </div>
+                  <span class="font-mono whitespace-nowrap text-ink-200">{r.seconds.toFixed(1)} s</span>
+                </div>
+              </td>
+              <td class="py-2 text-right font-mono whitespace-nowrap text-ink-200">{Math.round(r.tiles_per_second ?? 0).toLocaleString()}</td>
+              <td class={['py-2 text-right font-mono whitespace-nowrap', (r.speedup ?? 0) > 1.05 ? 'text-emerald-400' : (r.speedup ?? 1) < 0.95 ? 'text-rose-400' : 'text-ink-200']}>{(r.speedup ?? 0).toFixed(2)}×</td>
+              <td class="py-2 text-right font-mono whitespace-nowrap text-ink-200">{r.same_events == null ? '–' : `${(r.same_events * 100).toFixed(2)} %`}</td>
+              <td class="py-2 text-ink-300">
+                <div class="flex h-1.5 w-40 overflow-hidden rounded-full bg-ink-800">
+                  {#each devices as [name, count], index (name)}
+                    <div class={index === 0 ? 'bg-accent-500' : index === 1 ? 'bg-amber-400' : 'bg-emerald-400'} style={`width: ${(count / total) * 100}%`}></div>
+                  {/each}
+                </div>
+                <div class="mt-1 flex flex-wrap gap-x-3 text-[11px] text-ink-400">
+                  {#each devices as [name, count], index (name)}
+                    <span class="flex items-center gap-1">
+                      <span class={['size-1.5 rounded-full', index === 0 ? 'bg-accent-500' : index === 1 ? 'bg-amber-400' : 'bg-emerald-400']}></span>
+                      {name} {count.toLocaleString()}
+                    </span>
+                  {/each}
+                </div>
+                {#if r.fell_back}<div class="mt-1 text-[11px] text-amber-400 light:text-amber-700">device not available: ran on the CPU</div>{/if}
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+      {#if runs.some((r) => r.same_events != null && r.same_events < 1)}
+        <p class="mt-2 text-xs text-ink-500">
+          Different events: the GPU / NPU computes with lower precision (fp16, int8); GPU precision fp32 gives the results of the CPU.
+        </p>
+      {/if}
+    </div>
+
+    {#if report.frames || report.model}
+      <div class="grid gap-4 xl:grid-cols-[1fr_2fr]">
+        {#if report.frames}
+          <div class="rounded-lg border border-ink-700/70 bg-ink-900/60 p-3">
+            <div class="label">Frames</div>
+            <div class="mt-1 font-mono text-xl text-ink-100">{report.frames.ms_per_window.toFixed(2)} ms</div>
+            <div class="text-[11px] text-ink-500">
+              per window · {report.frames.ms_per_tile.toFixed(3)} ms per tile · {report.frames.width} × {report.frames.height}, {report.frames.frame}
+            </div>
+          </div>
+        {/if}
+        {#if report.model}
+          <div class="rounded-lg border border-ink-700/70 bg-ink-900/60 p-3">
+            <div class="label mb-1.5">Model alone</div>
+            <table class="w-full text-xs [&_td]:pr-3 [&_th]:pr-3">
+              <thead>
+                <tr class="text-left text-[10px] uppercase tracking-wider text-ink-500">
+                  <th class="font-medium">Device</th><th class="font-medium">Runs on</th>
+                  <th class="text-right font-medium">ms / input</th><th class="text-right font-medium">inputs / s</th>
+                  <th class="text-right font-medium">Agreement</th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each report.model as m (m.requested)}
+                  <tr class="border-t border-ink-800">
+                    <td class="py-1 font-mono uppercase text-ink-200">{m.requested}</td>
+                    {#if m.error}
+                      <td colspan="4" class="py-1 text-rose-400">{m.error}</td>
+                    {:else}
+                      <td class="py-1 text-ink-300">{m.device}</td>
+                      <td class="py-1 text-right font-mono text-ink-200">{m.ms_per_input.toFixed(2)}</td>
+                      <td class="py-1 text-right font-mono text-ink-200">{Math.round(m.inputs_per_second).toLocaleString()}</td>
+                      <td class="py-1 text-right font-mono text-ink-200">{percent(m.agreement, 2)}</td>
+                    {/if}
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        {/if}
+      </div>
+    {/if}
+
+    <div class="flex flex-col gap-2">
+      {#each runs as r (r.setting)}
+        <details class="group rounded-lg border border-ink-800 bg-ink-900/40 px-3 py-2 text-xs">
+          <summary class="flex cursor-pointer list-none items-center gap-2 text-ink-400">
+            <span class="font-mono uppercase text-ink-200">{r.setting}</span><span>steps of the workflow</span>
+            <ChevronDown class="ml-auto size-3.5 transition group-open:rotate-180" />
+          </summary>
+          <table class="mt-2 w-full [&_td]:pr-3 [&_th]:pr-3">
+            <thead>
+              <tr class="text-left text-[10px] uppercase tracking-wider text-ink-500">
+                <th class="font-medium">Step</th><th class="text-right font-medium">Threads</th><th class="text-right font-medium">Items</th>
+                <th class="text-right font-medium">Dropped</th><th class="text-right font-medium">ms / item</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each r.steps ?? [] as step, index (index)}
+                <tr class="border-t border-ink-800">
+                  <td class="py-1 font-mono text-ink-200">{step.name}</td>
+                  <td class="py-1 text-right font-mono text-ink-300">×{step.threads}</td>
+                  <td class="py-1 text-right font-mono text-ink-300">{step.items.toLocaleString()}</td>
+                  <td class="py-1 text-right font-mono text-ink-500">{step.dropped || ''}</td>
+                  <td class="py-1 text-right font-mono text-ink-200">{step.mean_ms.toFixed(1)}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+          {#if r.csv}<div class="mt-2 font-mono text-[11px] text-ink-500">{r.csv}</div>{/if}
+        </details>
+      {/each}
+    </div>
+
+    {#if report.system?.short}
+      <details class="group rounded-lg border border-ink-800 bg-ink-900/40 px-3 py-2 text-xs">
+        <summary class="flex cursor-pointer list-none items-center gap-2 text-ink-400">
+          <Cpu class="size-3.5 shrink-0" /><span class="truncate">Measured on <span class="text-ink-200">{report.system.short}</span>
+          {#if report.recording}<span> · {String(report.recording).split('/').pop()}</span>{/if}</span>
+          <ChevronDown class="ml-auto size-3.5 shrink-0 transition group-open:rotate-180" />
+        </summary>
+        <pre class="mt-2 overflow-x-auto font-mono text-[11px] leading-relaxed text-ink-300">{report.system.text}{report.recording ? `\n  recording   ${report.recording}` : ''}{`\n\nSettings: ${(report.settings ?? []).join(', ')} (GPU ${report.precision})`}</pre>
+      </details>
+    {/if}
+    {#if report.path}<div><span class="chip">{report.path}</span></div>{/if}
+  </div>
 {:else if job.tool === 'check' && job.report}
   <div class={['flex items-center gap-2 text-base font-medium', report.ok ? 'text-emerald-400' : 'text-rose-400']}>
     {#if report.ok}<CircleCheck class="size-5" />All configurations are valid{:else}<CircleAlert class="size-5" />A configuration has an error, see the log{/if}
