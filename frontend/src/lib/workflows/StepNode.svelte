@@ -18,12 +18,12 @@
   ]}
 >
   <!-- header: coloured by the kind of step, as in Blueprints -->
-  <div class="flex items-center gap-2.5 px-3 py-2" style={`background: linear-gradient(90deg, ${style.color}33, transparent 85%)`}>
-    <span class="flex size-6 items-center justify-center rounded-md" style={`background:${style.color}26; color:${style.color}`}>
+  <div class="flex items-center gap-2.5 px-3 py-2" style={`background: linear-gradient(90deg, color-mix(in srgb, ${style.color} 20%, transparent), transparent 85%)`}>
+    <span class="flex size-6 items-center justify-center rounded-md" style={`background:color-mix(in srgb, ${style.color} 15%, transparent); color:${style.color}`}>
       <Icon class="size-3.5" />
     </span>
     <div class="min-w-0 flex-1">
-      <div class="truncate text-[13px] font-semibold leading-tight text-white">{data.name || data.type}</div>
+      <div class="truncate text-[13px] font-semibold leading-tight text-ink-50">{data.name || data.type}</div>
       <div class="text-[10px] uppercase tracking-wider" style={`color:${style.color}`}>
         {data.name ? `${data.type} · ` : ''}{style.title}
       </div>

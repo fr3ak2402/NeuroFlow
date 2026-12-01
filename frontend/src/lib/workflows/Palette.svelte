@@ -43,7 +43,7 @@
             >
               <span
                 class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md"
-                style={`background:${kindStyle[step.kind].color}1f; color:${kindStyle[step.kind].color}`}
+                style={`background:color-mix(in srgb, ${kindStyle[step.kind].color} 12%, transparent); color:${kindStyle[step.kind].color}`}
               >
                 <Icon class="size-3.5" />
               </span>

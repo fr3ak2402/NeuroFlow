@@ -12,10 +12,12 @@ Neuromorphic processing workflows: a user interface for [openNVE](https://github
   - Agents can be tested (load the model and run it once: device, input and output shapes, times) and opened in the live view.
   - Any configuration can also be edited as JSON.
 - **Project:** the configuration files and the recordings of the project folder.
+- **Settings** (gear at the bottom left): light, dark or system theme. Settings belong to the user, not the project. They are stored in `settings.json` in the configuration folder of the user (macOS `~/Library/Application Support/NeuroFlow`, Windows `%APPDATA%\NeuroFlow`, Linux `~/.config/neuroflow`).
 
 ![Live view with an agent](docs/live-view.png)
 ![Workflow editor](docs/workflow-editor.png)
 ![Configuration of an agent](docs/configuration.png)
+![Live view in the light theme](docs/live-view-light.png)
 
 ## Installation
 
@@ -79,5 +81,7 @@ cd frontend && npm run dev         # the user interface with hot reload on http:
 | `POST /api/config/{kind}/check` | check one configuration with openNVE |
 | `GET /api/models`, `GET /api/camera-models` | model files in the project; camera models with their driver settings |
 | `POST /api/agents/test` | load an agent and run it once |
+| `POST /api/live/display` | show or hide tile grid, detected tiles and target pixels while the view runs |
+| `GET`, `PUT /api/settings` | settings of the user (theme) |
 
 Interactive documentation: `/docs` on the running server.

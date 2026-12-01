@@ -195,7 +195,7 @@
             <button
               class={[
                 'flex items-center justify-center gap-2 rounded-md py-1.5 text-sm transition',
-                kind === value ? 'bg-ink-700 text-white shadow' : 'text-ink-400 hover:text-ink-200',
+                kind === value ? 'bg-ink-700 text-ink-50 shadow' : 'text-ink-400 hover:text-ink-200',
               ]}
               onclick={() => (kind = value)}
             >
