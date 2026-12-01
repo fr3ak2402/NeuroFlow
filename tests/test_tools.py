@@ -43,11 +43,11 @@ def test_tool_list_and_command(client):
     answer = client.post("/api/tools/command", json={"tool": "benchmark", "params": {"agent": "net", "devices": ["cpu", "npu"]}}).json()
     assert answer["command"] == "opennve benchmark config/agents.json --agent net --devices cpu,npu"
     answer = client.post("/api/tools/command", json={"tool": "benchmark", "params": {
-        "agent": "net", "devices": ["cpu", "gpu", "npu"], "together": ["cpu+gpu"]}}).json()
+        "agent": "net", "devices": ["cpu", "gpu", "npu"], "together": True}}).json()
     assert answer["command"] == "opennve benchmark config/agents.json --agent net --devices cpu,gpu,npu,cpu+gpu"
-    answer = client.post("/api/tools/command", json={"tool": "benchmark", "params": {"agent": "net", "devices": [], "together": ["gpu+npu", "gpu+gpu"]}}).json()
-    assert answer["command"] == "opennve benchmark config/agents.json --agent net --devices gpu+npu,gpu+gpu"
-    answer = client.post("/api/tools/command", json={"tool": "benchmark", "params": {"agent": "net", "devices": [], "together": []}}).json()
+    answer = client.post("/api/tools/command", json={"tool": "benchmark", "params": {"agent": "net", "devices": [], "together": True}}).json()
+    assert answer["command"] == "opennve benchmark config/agents.json --agent net --devices cpu+gpu"
+    answer = client.post("/api/tools/command", json={"tool": "benchmark", "params": {"agent": "net", "devices": [], "together": False}}).json()
     assert answer["command"] is None and "at least one" in answer["error"]
     answer = client.post("/api/tools/command", json={"tool": "transfer", "params": {
         "source": "w.weights.h5", "to": "UNet", "set": "a=1 b=softmax"}}).json()
