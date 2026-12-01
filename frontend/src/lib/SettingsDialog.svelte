@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SystemInfo from './SystemInfo.svelte';
   import { onMount } from 'svelte';
   import { Monitor, Moon, Sun, X } from '@lucide/svelte';
   import { api, type Info } from './api';
@@ -91,6 +92,10 @@
         <dt class="text-ink-400">Project</dt><dd class="truncate font-mono text-xs leading-5" title={info?.project.root}>{info?.project.root ?? '–'}</dd>
         <dt class="text-ink-400">Settings file</dt><dd class="truncate font-mono text-xs leading-5" title={path}>{path || '–'}</dd>
       </dl>
+      <div class="mt-4 border-t border-ink-800 pt-4">
+        <div class="label mb-2">Computer</div>
+        <SystemInfo compact />
+      </div>
     </section>
   </div>
 </div>

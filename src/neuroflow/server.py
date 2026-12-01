@@ -1,6 +1,7 @@
 """The NeuroFlow server: a REST API and WebSocket for the user interface, and the built frontend.
 
     GET  /api/info                      versions and the project
+    GET  /api/system                    the computer: processor, cores, RAM, GPUs, NPUs (?refresh=true)
     GET  /api/project                   names of the cameras, frame configurations, agents, workflows; recordings
     GET  /api/cameras                   connected and configured cameras
     POST /api/live/start                start the live view (see live.LiveSettings)
@@ -41,7 +42,7 @@ from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import __version__, configs, settings as user_settings, tools, workflows
+from . import __version__, configs, settings as user_settings, system as system_info, tools, workflows
 from .live import LiveManager
 from .project import Project
 
@@ -59,6 +60,7 @@ def create_app(project: Project) -> FastAPI:
     live = LiveManager(project)
     runner = workflows.Runner(project)
     jobs = tools.JobManager(project)
+    machine = system_info.SystemInfo().start()
     workflows.PREVIEW_HUB = live.hub
 
     @contextlib.asynccontextmanager
@@ -90,6 +92,12 @@ def create_app(project: Project) -> FastAPI:
             "platform": platform.platform(terse=True),
             "project": project.summary(),
         }
+
+    @app.get("/api/system")
+    def system(refresh: bool = False, wait: float = 0.0):
+        if refresh:
+            machine.refresh()
+        return machine.get(min(max(wait, 0.0), 15.0))
 
     @app.get("/api/project")
     def project_contents():
