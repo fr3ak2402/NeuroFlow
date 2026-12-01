@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Activity, Cpu, FolderOpen, Settings, SlidersHorizontal, Workflow } from '@lucide/svelte';
+  import { Activity, CircleHelp, Cpu, FolderOpen, Settings, SlidersHorizontal, Workflow } from '@lucide/svelte';
   import { api, type Info, type ProjectInfo } from './lib/api';
   import LivePage from './lib/live/LivePage.svelte';
   import WorkflowsPage from './lib/workflows/WorkflowsPage.svelte';
@@ -8,9 +8,10 @@
   import ConfigPage from './lib/config/ConfigPage.svelte';
   import ModelsPage from './lib/tools/ModelsPage.svelte';
   import SettingsDialog from './lib/SettingsDialog.svelte';
+  import HelpPage from './lib/help/HelpPage.svelte';
   import { initTheme } from './lib/theme.svelte';
 
-  type Page = 'live' | 'workflows' | 'config' | 'models' | 'project';
+  type Page = 'live' | 'workflows' | 'config' | 'models' | 'project' | 'help';
   const pages: { id: Page; title: string; short: string; icon: typeof Activity }[] = [
     { id: 'live', title: 'Live view', short: 'Live', icon: Activity },
     { id: 'workflows', title: 'Workflows', short: 'Workflows', icon: Workflow },
@@ -20,8 +21,8 @@
   ];
 
   const fromHash = (): Page => {
-    const page = location.hash.replace('#/', '').split('?')[0] as Page;
-    return pages.some((p) => p.id === page) ? page : 'live';
+    const page = location.hash.replace('#/', '').split('?')[0].split('/')[0] as Page;
+    return pages.some((p) => p.id === page) || page === 'help' ? page : 'live';
   };
 
   let page = $state<Page>(fromHash());
@@ -69,8 +70,18 @@
         </a>
       {/each}
     </div>
+    <a
+      href="#/help"
+      title="Help: how to use NeuroFlow"
+      class={[
+        'mt-auto flex w-16 flex-col items-center gap-1 rounded-xl px-1 py-2 text-[10px] font-medium transition',
+        page === 'help' ? 'bg-ink-800 text-ink-50 shadow-inner shadow-black/10' : 'text-ink-400 hover:bg-ink-800/60 hover:text-ink-100',
+      ]}
+    >
+      <CircleHelp class={['size-5', page === 'help' ? 'text-accent-400' : '']} />Help
+    </a>
     <button
-      class="mt-auto mb-4 flex w-16 flex-col items-center gap-1 rounded-xl px-1 py-2 text-[10px] font-medium text-ink-400 transition hover:bg-ink-800/60 hover:text-ink-100"
+      class="mt-1.5 mb-4 flex w-16 flex-col items-center gap-1 rounded-xl px-1 py-2 text-[10px] font-medium text-ink-400 transition hover:bg-ink-800/60 hover:text-ink-100"
       title="Settings"
       onclick={() => (settingsOpen = true)}
     >
@@ -97,6 +108,8 @@
       <ConfigPage {project} onsaved={reload} />
     {:else if page === 'models'}
       <ModelsPage {project} onsaved={reload} />
+    {:else if page === 'help'}
+      <HelpPage />
     {:else}
       <ProjectPage {info} {project} onreload={reload} />
     {/if}

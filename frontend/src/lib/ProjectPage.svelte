@@ -1,4 +1,5 @@
 <script lang="ts">
+  import HelpLink from './help/HelpLink.svelte';
   import { FileJson, FileVideo, RefreshCw, TriangleAlert } from '@lucide/svelte';
   import type { Info, ProjectInfo } from './api';
 
@@ -30,7 +31,7 @@
 <div class="h-full overflow-y-auto">
   <header class="flex items-center gap-4 border-b border-ink-800 px-6 py-4">
     <div>
-      <h1 class="text-lg font-semibold tracking-tight">Project</h1>
+      <h1 class="flex items-center gap-1.5 text-lg font-semibold tracking-tight">Project <HelpLink topic="project-and-settings" section="project" /></h1>
       <p class="font-mono text-sm text-ink-400">{project?.root ?? ''}</p>
     </div>
     <button class="btn-ghost ml-auto" onclick={onreload}><RefreshCw class="size-4" />Reload</button>

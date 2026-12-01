@@ -187,3 +187,140 @@ body {
   0% { left: -35%; }
   100% { left: 100%; }
 }
+
+/* the guide (Help page): docs/guide/*.md */
+.guide {
+  color: var(--color-ink-300);
+  font-size: 0.9375rem;
+  line-height: 1.7;
+}
+.guide h1 {
+  color: var(--color-ink-50);
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin-bottom: 0.75rem;
+}
+.guide h1 + p {
+  font-size: 1.0625rem;
+  color: var(--color-ink-200);
+}
+.guide h2 {
+  color: var(--color-ink-50);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-top: 2.5rem;
+  margin-bottom: 0.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--color-ink-800);
+  scroll-margin-top: 1rem;
+}
+.guide h3 {
+  color: var(--color-ink-100);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  margin-top: 1.75rem;
+  margin-bottom: 0.5rem;
+  scroll-margin-top: 1rem;
+}
+.guide p,
+.guide ul,
+.guide ol,
+.guide table,
+.guide pre,
+.guide blockquote {
+  margin-bottom: 1rem;
+}
+.guide ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+.guide ol {
+  list-style: decimal;
+  padding-left: 1.4rem;
+}
+.guide li {
+  margin-bottom: 0.3rem;
+}
+.guide li::marker {
+  color: var(--color-ink-500);
+}
+.guide strong {
+  color: var(--color-ink-100);
+  font-weight: 600;
+}
+.guide a {
+  color: var(--color-accent-400);
+  text-underline-offset: 3px;
+}
+.guide a:hover {
+  text-decoration: underline;
+}
+.guide code {
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  color: var(--color-ink-100);
+  background: var(--color-ink-800);
+  border-radius: 0.3rem;
+  padding: 0.1rem 0.35rem;
+}
+.guide pre {
+  background: var(--color-ink-950);
+  border: 1px solid var(--color-ink-800);
+  border-radius: 0.6rem;
+  padding: 0.85rem 1rem;
+  overflow-x: auto;
+  line-height: 1.55;
+}
+.guide pre code {
+  background: none;
+  padding: 0;
+  font-size: 0.8rem;
+  color: var(--color-ink-200);
+}
+.guide table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+.guide th {
+  text-align: left;
+  font-size: 0.7rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-ink-500);
+  padding: 0 0.75rem 0.4rem 0;
+}
+.guide td {
+  border-top: 1px solid var(--color-ink-800);
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  vertical-align: top;
+}
+.guide td:first-child {
+  white-space: nowrap;
+  color: var(--color-ink-100);
+}
+.guide blockquote {
+  border-left: 3px solid var(--color-accent-500);
+  background: color-mix(in oklab, var(--color-accent-500) 8%, transparent);
+  border-radius: 0 0.5rem 0.5rem 0;
+  padding: 0.6rem 1rem;
+  color: var(--color-ink-200);
+}
+.guide blockquote p {
+  margin: 0;
+}
+.guide img {
+  border: 1px solid var(--color-ink-800);
+  border-radius: 0.75rem;
+  margin: 0.5rem 0 1.5rem;
+  box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.35);
+}
+mark {
+  background: color-mix(in oklab, var(--color-accent-500) 30%, transparent);
+  color: inherit;
+  border-radius: 0.2rem;
+  padding: 0 0.1rem;
+}
