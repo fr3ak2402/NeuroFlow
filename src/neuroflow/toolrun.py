@@ -124,7 +124,7 @@ def benchmark(request: dict) -> int:
                     frames.append(frame)
                 if len(frames) >= wanted:
                     break
-    devices = params.get("devices") or ["cpu", "gpu", "npu"]
+    devices = list(params.get("devices") or []) + list(params.get("together") or [])
     say(f"agent {config.name}: {config.model_path.name} on {', '.join(devices)}")
     results = benchmark_agent(config, devices, frames=frames, count=params.get("inputs", 0))
     say("")

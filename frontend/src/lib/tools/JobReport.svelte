@@ -221,7 +221,7 @@
 {:else if job.tool === 'benchmark' && job.report}
   {@const results = (report.results ?? []) as any[]}
   {@const fastest = Math.min(...results.filter((r) => r.ms_per_input != null).map((r) => r.ms_per_input))}
-  <table class="w-full text-sm">
+  <table class="w-full text-sm [&_td]:pr-4 [&_th]:pr-4 [&_th]:whitespace-nowrap [&_td:last-child]:pr-0 [&_th:last-child]:pr-0">
     <thead>
       <tr class="text-left text-[11px] uppercase tracking-wider text-ink-500">
         <th class="pb-1.5 font-medium">Device</th>
@@ -234,25 +234,61 @@
     </thead>
     <tbody>
       {#each results as r (r.requested)}
-        <tr class="border-t border-ink-800 align-top">
-          <td class="py-2 font-mono uppercase text-ink-200">{r.requested}</td>
+        <tr class={['border-t border-ink-800 align-top', r.shares ? 'bg-ink-900/40' : '']}>
+          <td class="py-2 font-mono whitespace-nowrap uppercase text-ink-200">{r.requested}</td>
           {#if r.error}
             <td colspan="5" class="py-2 text-rose-400">{r.error}</td>
           {:else}
             <td class="py-2 text-ink-300">
-              {r.device}
-              {#if r.note}<div class="text-[11px] text-ink-500">{r.note}</div>{/if}
+              <span class="whitespace-nowrap">{r.device}</span>
+              {#if r.shares}
+                {@const parts = Object.entries(r.shares) as [string, number][]}
+                <div class="mt-1.5 flex h-1.5 w-40 overflow-hidden rounded-full bg-ink-800" title="share of the inputs per device">
+                  {#each parts as [part, share], index (part)}
+                    <div class={index === 0 ? 'bg-accent-500' : index === 1 ? 'bg-amber-400' : 'bg-emerald-400'} style={`width: ${share * 100}%`}></div>
+                  {/each}
+                </div>
+                <div class="mt-1 flex gap-3 text-[11px] text-ink-400">
+                  {#each parts as [part, share], index (part)}
+                    <span class="flex items-center gap-1">
+                      <span class={['size-1.5 rounded-full', index === 0 ? 'bg-accent-500' : index === 1 ? 'bg-amber-400' : 'bg-emerald-400']}></span>
+                      {Math.round(share * 100)} % {part}
+                    </span>
+                  {/each}
+                </div>
+              {/if}
+              {#if r.note}<div class="mt-1 max-w-md text-[11px] leading-snug text-ink-500">{r.note}</div>{/if}
             </td>
-            <td class={['py-2 text-right font-mono', r.ms_per_input === fastest ? 'text-emerald-400' : 'text-ink-200']}>{r.ms_per_input.toFixed(2)}</td>
-            <td class="py-2 text-right font-mono text-ink-200">{Math.round(r.inputs_per_second).toLocaleString()}</td>
-            <td class="py-2 text-right font-mono text-ink-200">{percent(r.agreement, 2)}</td>
-            <td class="py-2 text-right font-mono text-ink-400">{Math.round(r.load_ms)} ms</td>
+            <td class={['py-2 whitespace-nowrap text-right font-mono', r.ms_per_input === fastest ? 'text-emerald-400' : 'text-ink-200']}>{r.ms_per_input.toFixed(2)}</td>
+            <td class="py-2 whitespace-nowrap text-right font-mono text-ink-200">{Math.round(r.inputs_per_second).toLocaleString()}</td>
+            <td class="py-2 whitespace-nowrap text-right font-mono text-ink-200">{percent(r.agreement, 2)}</td>
+            <td class="py-2 whitespace-nowrap text-right font-mono text-ink-400">{Math.round(r.load_ms)} ms</td>
           {/if}
         </tr>
       {/each}
     </tbody>
   </table>
   <p class="mt-2 text-xs text-ink-500">{results[0]?.inputs} inputs; agreement: equal classes compared with {results[0]?.requested?.toUpperCase()}.</p>
+  {#if results.some((r) => r.shares && r.ms_per_input != null)}
+    {@const single = results.filter((r) => !r.shares && r.ms_per_input != null)}
+    {@const best = single.length ? single.reduce((a, b) => (a.ms_per_input <= b.ms_per_input ? a : b)) : null}
+    {#each results.filter((r) => r.shares && r.ms_per_input != null) as r (r.requested)}
+      {@const ran = String(r.device ?? '').split('+')}
+      {#if new Set(ran).size < ran.length}
+        <p class="mt-2 flex items-center gap-2 text-sm text-amber-400 light:text-amber-700">
+          <CircleAlert class="size-4" />
+          {r.requested.toUpperCase()}: {ran.filter((d, i) => ran.indexOf(d) !== i).map((d) => d.toUpperCase()).join(', ')} twice (a device is missing), so this is no real combination.
+        </p>
+      {:else if best}
+        {@const gain = best.ms_per_input / r.ms_per_input}
+        <p class={['mt-2 flex items-center gap-2 text-sm', gain > 1.05 ? 'text-emerald-400' : 'text-amber-400 light:text-amber-700']}>
+          {#if gain > 1.05}<CircleCheck class="size-4" />{:else}<CircleAlert class="size-4" />{/if}
+          {r.requested.toUpperCase()} together is {gain > 1.05 ? `${gain.toFixed(2)}× faster than` : gain < 0.95 ? `${(1 / gain).toFixed(2)}× slower than` : 'about as fast as'}
+          {best.requested.toUpperCase()} alone{gain > 1.05 ? ': worth it' : ': not worth it here'}.
+        </p>
+      {/if}
+    {/each}
+  {/if}
 {:else if job.tool === 'check' && job.report}
   <div class={['flex items-center gap-2 text-base font-medium', report.ok ? 'text-emerald-400' : 'text-rose-400']}>
     {#if report.ok}<CircleCheck class="size-5" />All configurations are valid{:else}<CircleAlert class="size-5" />A configuration has an error, see the log{/if}

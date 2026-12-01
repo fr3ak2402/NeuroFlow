@@ -112,7 +112,10 @@ TOOLS: list[dict[str, typing.Any]] = [
         "fields": [
             {"name": "agent", "label": "Agent", "type": "agent", "required": True},
             {"name": "devices", "label": "Devices", "type": "choices", "default": ["cpu", "gpu", "npu"], "flag": "--devices",
-             "choices": ["cpu", "gpu", "npu"]},
+             "choices": ["cpu", "gpu", "npu"], "empty": True, "help": "each one alone"},
+            {"name": "together", "label": "At the same time", "type": "choices", "default": [], "flag": "--devices",
+             "choices": ["cpu+gpu", "cpu+npu", "gpu+npu"], "empty": True,
+             "help": "the inputs shared between the devices, as in a workflow with a device list"},
             {"name": "recording", "label": "Recording", "type": "recording", "flag": "--recording",
              "placeholder": "random inputs", "help": "takes the inputs from this recording"},
             {"name": "frame", "label": "Frame", "type": "frame", "flag": "--frame", "placeholder": "the agent's frame",
@@ -168,7 +171,7 @@ def clean_params(project: Project, tool_id: str, params: dict) -> dict:
         if not _visible(field, params):
             continue
         value = params.get(name, field.get("default"))
-        if value in (None, "") or (isinstance(value, list) and not value):
+        if value in (None, "") or (isinstance(value, list) and not value and not field.get("empty")):
             if field.get("required"):
                 raise ValueError(f"{field['label']}: required")
             continue
@@ -189,13 +192,15 @@ def clean_params(project: Project, tool_id: str, params: dict) -> dict:
             raise ValueError(f"{field['label']}: one of {', '.join(field['choices'])}")
         if kind == "choices":
             unknown = [item for item in value if item not in field["choices"]]
-            if unknown or not value:
+            if unknown or (not value and not field.get("empty")):
                 raise ValueError(f"{field['label']}: choose from {', '.join(field['choices'])}")
         if kind == "agent" and project.agents is None:
             raise ValueError("the project has no agents.json")
         cleaned[name] = value
     if tool_id in ("quantize",) and project.frames is None:
         raise ValueError("the project has no frames.json")
+    if tool_id == "benchmark" and not (cleaned.get("devices") or cleaned.get("together")):
+        raise ValueError("Devices: choose at least one")
     if tool_id == "benchmark" and cleaned.get("recording") and project.frames is None:
         raise ValueError("the project has no frames.json")
     return cleaned
@@ -221,6 +226,12 @@ def command_line(project: Project, tool_id: str, params: dict) -> list[str]:
         flag = field.get("flag")
         if name == "agent":
             argv += ["--agent", value]
+            continue
+        if tool_id == "benchmark" and name in ("devices", "together"):
+            if name == "devices":
+                devices = list(value) + list(params.get("together") or [])
+                if devices != field["default"] and devices:
+                    argv += [flag, ",".join(devices)]
             continue
         if flag is None:
             argv.append(value)

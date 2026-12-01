@@ -14,7 +14,7 @@ Neuromorphic processing workflows: a user interface for [openNVE](https://github
 - **Models:** run openNVE's model tools from forms, as background jobs with a live log, a progress bar and a report.
   - **Quantize:** int8 TensorFlow Lite model of an agent, calibrated with recordings or trained with the int8 rounding (QAT, with target share and weight). The report shows the agreement with the float model, the IoU per target class, the size and, for QAT, the training per epoch. The quantized model can be added as a new agent or replace the agent's model with one click.
   - **Transfer weights:** copy trained weights (`.weights.h5`, `.h5`, `.keras`) into another network such as `UNet` and compare the outputs.
-  - **Benchmark:** CPU, GPU and NPU of an agent: time per input and equal results.
+  - **Benchmark:** CPU, GPU and NPU of an agent: time per input and equal results. *At the same time* (`cpu+gpu`, …) shares the inputs between the devices as a workflow with a device list does; the report shows the split and whether the combination beats the best single device (needs openNVE with combined benchmarks).
   - **Check configuration:** validate the configuration files and load the agents' models.
   - Each form shows the equivalent `opennve` command. Jobs run in their own process (cancel stops them) and are kept in `.neuroflow/jobs/` of the project.
 - **Project:** the configuration files and the recordings of the project folder.
