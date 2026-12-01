@@ -100,19 +100,30 @@
         {problem}
       </div>
     {/if}
-    {#if page === 'live'}
-      <LivePage {project} />
-    {:else if page === 'workflows'}
-      <WorkflowsPage {project} onsaved={reload} />
-    {:else if page === 'config'}
-      <ConfigPage {project} onsaved={reload} />
-    {:else if page === 'models'}
-      <ModelsPage {project} onsaved={reload} />
-    {:else if page === 'help'}
-      <HelpPage />
-    {:else}
-      <ProjectPage {info} {project} onreload={reload} />
-    {/if}
+    {#key page}
+      <svelte:boundary>
+        {#if page === 'live'}
+          <LivePage {project} />
+        {:else if page === 'workflows'}
+          <WorkflowsPage {project} onsaved={reload} />
+        {:else if page === 'config'}
+          <ConfigPage {project} onsaved={reload} />
+        {:else if page === 'models'}
+          <ModelsPage {project} onsaved={reload} />
+        {:else if page === 'help'}
+          <HelpPage />
+        {:else}
+          <ProjectPage {info} {project} onreload={reload} />
+        {/if}
+        {#snippet failed(error, reset)}
+          <div class="mx-auto mt-16 max-w-xl rounded-xl border border-rose-500/40 bg-rose-500/10 px-5 py-4 text-sm text-rose-200 light:text-rose-800">
+            <p class="font-medium">This page failed to open.</p>
+            <p class="mt-1 font-mono text-xs break-all">{(error as Error)?.message ?? String(error)}</p>
+            <button class="btn-ghost mt-3" onclick={reset}>Try again</button>
+          </div>
+        {/snippet}
+      </svelte:boundary>
+    {/key}
   </main>
 </div>
 
