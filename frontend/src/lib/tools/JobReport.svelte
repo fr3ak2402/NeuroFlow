@@ -274,10 +274,11 @@
     {@const best = single.length ? single.reduce((a, b) => (a.ms_per_input <= b.ms_per_input ? a : b)) : null}
     {#each results.filter((r) => r.shares && r.ms_per_input != null) as r (r.requested)}
       {@const ran = String(r.device ?? '').split('+')}
-      {#if new Set(ran).size < ran.length}
+      {@const missing = [...new Set(String(r.requested).split('+').filter((d, i) => d !== ran[i]))]}
+      {#if missing.length}
         <p class="mt-2 flex items-center gap-2 text-sm text-amber-400 light:text-amber-700">
           <CircleAlert class="size-4" />
-          {r.requested.toUpperCase()}: {ran.filter((d, i) => ran.indexOf(d) !== i).map((d) => d.toUpperCase()).join(', ')} twice (a device is missing), so this is no real combination.
+          {r.requested.toUpperCase()}: {missing.map((d) => d.toUpperCase()).join(', ')} not available (ran on {[...new Set(ran)].map((d) => d.toUpperCase()).join(' + ')}), so this is no real combination.
         </p>
       {:else if best}
         {@const gain = best.ms_per_input / r.ms_per_input}
