@@ -34,13 +34,14 @@ import contextlib
 import dataclasses
 import pathlib
 import platform
+import threading
 import typing
 
 from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import __version__, configs, settings as user_settings, workflows
+from . import __version__, configs, settings as user_settings, tools, workflows
 from .live import LiveManager
 from .project import Project
 
@@ -57,6 +58,7 @@ npm run build</pre><p>The API runs: <a style="color:#818cf8" href="/docs">/docs<
 def create_app(project: Project) -> FastAPI:
     live = LiveManager(project)
     runner = workflows.Runner(project)
+    jobs = tools.JobManager(project)
     workflows.PREVIEW_HUB = live.hub
 
     @contextlib.asynccontextmanager
@@ -64,11 +66,13 @@ def create_app(project: Project) -> FastAPI:
         yield
         live.stop()
         runner.stop_all()
+        jobs.stop_all()
 
     app = FastAPI(title="NeuroFlow", version=__version__, lifespan=lifespan)
     app.state.project = project
     app.state.live = live
     app.state.runner = runner
+    app.state.jobs = jobs
 
     def fail(error: Exception, status: int = 400) -> HTTPException:
         return HTTPException(status, str(error))
@@ -305,8 +309,69 @@ def create_app(project: Project) -> FastAPI:
         return {"ok": True, "error": None, "normalized": normalized}
 
     @app.get("/api/models")
-    def model_files():
-        return configs.model_files(project)
+    def model_files(weights: bool = False):
+        return configs.model_files(project, weights=weights)
+
+    @app.post("/api/agents/use-model")
+    def agent_use_model(body: dict = Body(...)):
+        try:
+            return configs.use_model(project, str(body.get("agent") or ""), str(body.get("model") or ""), body.get("new_name") or None)
+        except Exception as error:
+            raise fail(error)
+
+    # ------------------------------------------------------------------ model tools
+
+    @app.get("/api/tools")
+    def tool_list():
+        return tools.TOOLS
+
+    @app.post("/api/tools/command")
+    def tool_command(body: dict = Body(...)):
+        """The openNVE command of a job (to show it before starting)."""
+        import shlex
+
+        try:
+            params = tools.clean_params(project, str(body.get("tool")), body.get("params") or {})
+        except ValueError as error:
+            return {"command": None, "error": str(error)}
+        return {"command": shlex.join(tools.command_line(project, str(body.get("tool")), params)), "error": None}
+
+    @app.get("/api/jobs")
+    def job_list():
+        return jobs.list()
+
+    @app.post("/api/jobs")
+    def job_start(body: dict = Body(...)):
+        try:
+            return jobs.start(str(body.get("tool")), body.get("params") or {}).summary()
+        except ValueError as error:
+            raise fail(error)
+
+    @app.get("/api/jobs/{job_id}")
+    def job_get(job_id: str, since: int = 0):
+        try:
+            return jobs.get(job_id).data(since)
+        except KeyError:
+            raise fail(ValueError(f"no job {job_id}"), 404)
+
+    @app.post("/api/jobs/{job_id}/cancel")
+    def job_cancel(job_id: str):
+        try:
+            job = jobs.get(job_id)
+        except KeyError:
+            raise fail(ValueError(f"no job {job_id}"), 404)
+        threading.Thread(target=job.cancel, daemon=True).start()
+        return job.summary()
+
+    @app.delete("/api/jobs/{job_id}")
+    def job_delete(job_id: str):
+        try:
+            jobs.remove(job_id)
+        except KeyError:
+            raise fail(ValueError(f"no job {job_id}"), 404)
+        except ValueError as error:
+            raise fail(error)
+        return {"removed": job_id}
 
     @app.post("/api/agents/test")
     def agent_test(body: dict = Body(...)):

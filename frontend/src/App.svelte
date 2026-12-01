@@ -1,19 +1,21 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Activity, FolderOpen, Settings, SlidersHorizontal, Workflow } from '@lucide/svelte';
+  import { Activity, Cpu, FolderOpen, Settings, SlidersHorizontal, Workflow } from '@lucide/svelte';
   import { api, type Info, type ProjectInfo } from './lib/api';
   import LivePage from './lib/live/LivePage.svelte';
   import WorkflowsPage from './lib/workflows/WorkflowsPage.svelte';
   import ProjectPage from './lib/ProjectPage.svelte';
   import ConfigPage from './lib/config/ConfigPage.svelte';
+  import ModelsPage from './lib/tools/ModelsPage.svelte';
   import SettingsDialog from './lib/SettingsDialog.svelte';
   import { initTheme } from './lib/theme.svelte';
 
-  type Page = 'live' | 'workflows' | 'config' | 'project';
+  type Page = 'live' | 'workflows' | 'config' | 'models' | 'project';
   const pages: { id: Page; title: string; short: string; icon: typeof Activity }[] = [
     { id: 'live', title: 'Live view', short: 'Live', icon: Activity },
     { id: 'workflows', title: 'Workflows', short: 'Workflows', icon: Workflow },
     { id: 'config', title: 'Agents, frames and cameras', short: 'Config', icon: SlidersHorizontal },
+    { id: 'models', title: 'Quantize, transfer and benchmark models', short: 'Models', icon: Cpu },
     { id: 'project', title: 'Project', short: 'Project', icon: FolderOpen },
   ];
 
@@ -93,6 +95,8 @@
       <WorkflowsPage {project} onsaved={reload} />
     {:else if page === 'config'}
       <ConfigPage {project} onsaved={reload} />
+    {:else if page === 'models'}
+      <ModelsPage {project} onsaved={reload} />
     {:else}
       <ProjectPage {info} {project} onreload={reload} />
     {/if}

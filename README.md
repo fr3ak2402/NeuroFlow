@@ -11,6 +11,12 @@ Neuromorphic processing workflows: a user interface for [openNVE](https://github
   - Camera driver settings follow the chosen camera model.
   - Agents can be tested (load the model and run it once: device, input and output shapes, times) and opened in the live view.
   - Any configuration can also be edited as JSON.
+- **Models:** run openNVE's model tools from forms, as background jobs with a live log, a progress bar and a report.
+  - **Quantize:** int8 TensorFlow Lite model of an agent, calibrated with recordings or trained with the int8 rounding (QAT, with target share and weight). The report shows the agreement with the float model, the IoU per target class, the size and, for QAT, the training per epoch. The quantized model can be added as a new agent or replace the agent's model with one click.
+  - **Transfer weights:** copy trained weights (`.weights.h5`, `.h5`, `.keras`) into another network such as `UNet` and compare the outputs.
+  - **Benchmark:** CPU, GPU and NPU of an agent: time per input and equal results. *CPU + GPU at the same time* shares the inputs between both, as a workflow with `"device": ["gpu", "cpu"]` does; the report shows the split and whether it beats the best single device (needs openNVE with combined benchmarks).
+  - **Check configuration:** validate the configuration files and load the agents' models.
+  - Each form shows the equivalent `opennve` command. Jobs run in their own process (cancel stops them) and are kept in `.neuroflow/jobs/` of the project.
 - **Project:** the configuration files and the recordings of the project folder.
 - **Settings** (gear at the bottom left): light, dark or system theme. Settings belong to the user, not the project. They are stored in `settings.json` in the configuration folder of the user (macOS `~/Library/Application Support/NeuroFlow`, Windows `%APPDATA%\NeuroFlow`, Linux `~/.config/neuroflow`).
 
@@ -20,6 +26,8 @@ Neuromorphic processing workflows: a user interface for [openNVE](https://github
 ![Live view in the light theme](docs/live-view-light.png)
 
 ![Recording slider](docs/live-slider.png)
+
+![Models: quantization with QAT](docs/models.png)
 
 ## Installation
 
@@ -81,8 +89,12 @@ cd frontend && npm run dev         # the user interface with hot reload on http:
 | `GET /api/schemas` | forms of agents, frames and cameras, from the openNVE classes |
 | `GET`, `PUT /api/config/{agents\|frames\|cameras}` | the configurations as in the file; check and save them |
 | `POST /api/config/{kind}/check` | check one configuration with openNVE |
-| `GET /api/models`, `GET /api/camera-models` | model files in the project; camera models with their driver settings |
+| `GET /api/models?weights=`, `GET /api/camera-models` | model files in the project (with `weights=true` also `.weights.h5`); camera models with their driver settings |
 | `POST /api/agents/test` | load an agent and run it once |
+| `POST /api/agents/use-model` | `{"agent", "model", "new_name"}`: set the model of an agent, or add a copy of it with that model |
+| `GET /api/tools`, `POST /api/tools/command` | the model tools and their fields; the `opennve` command of `{"tool", "params"}` |
+| `GET /api/jobs`, `POST /api/jobs` | the jobs; start `{"tool": "quantize", "params": {"agent": "insects", "data": ["data/x.h5"], "qat": true}}` |
+| `GET /api/jobs/{id}?since=n`, `POST /api/jobs/{id}/cancel`, `DELETE /api/jobs/{id}` | state, progress, report and the log from line n on; cancel; remove |
 | `POST /api/live/seek` | `{"position_s": 2.5}`: jump in the running recording |
 | `GET /api/recordings/info?path=` | duration, size, format and whether the recording can seek |
 | `POST /api/live/display` | show or hide tile grid, detected tiles and target pixels while the view runs |

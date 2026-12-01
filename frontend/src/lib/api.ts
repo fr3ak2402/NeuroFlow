@@ -235,3 +235,74 @@ export const configApi = {
     request<{ ok: boolean; error: string | null; normalized: ConfigItem | null }>('POST', `/api/config/${kind}/check`, { item }),
   testAgent: (item: ConfigItem) => request<AgentTest>('POST', '/api/agents/test', { item }),
 };
+
+// ------------------------------------------------------------------ model tools
+
+export interface ToolField {
+  name: string;
+  label: string;
+  type: 'agent' | 'frame' | 'recordings' | 'recording' | 'model' | 'network' | 'text' | 'int' | 'float' | 'bool' | 'choice' | 'choices';
+  default?: unknown;
+  help?: string;
+  required?: boolean;
+  advanced?: boolean;
+  show_if?: Record<string, unknown>;
+  placeholder?: string;
+  choices?: string[];
+  weights?: boolean;
+  multiple?: boolean;
+  min?: number;
+  max?: number;
+  step?: number;
+}
+
+export interface Tool {
+  id: string;
+  title: string;
+  summary: string;
+  command: string;
+  fields: ToolField[];
+}
+
+export type JobState = 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
+
+export interface Job {
+  id: string;
+  tool: string;
+  params: Record<string, unknown>;
+  state: JobState;
+  command: string;
+  created: string;
+  seconds: number | null;
+  progress: number | null;
+  stage: string | null;
+  exit_code: number | null;
+  report: Record<string, any> | null;
+  lines: number;
+}
+
+export interface JobData extends Job {
+  since: number;
+  log: string[];
+}
+
+export interface ModelFile {
+  path: string;
+  project_path: string;
+  size: number | null;
+  weights?: boolean;
+}
+
+export const toolsApi = {
+  tools: () => request<Tool[]>('GET', '/api/tools'),
+  command: (tool: string, params: Record<string, unknown>) =>
+    request<{ command: string | null; error: string | null }>('POST', '/api/tools/command', { tool, params }),
+  jobs: () => request<Job[]>('GET', '/api/jobs'),
+  start: (tool: string, params: Record<string, unknown>) => request<Job>('POST', '/api/jobs', { tool, params }),
+  job: (id: string, since = 0) => request<JobData>('GET', `/api/jobs/${id}?since=${since}`),
+  cancel: (id: string) => request<Job>('POST', `/api/jobs/${id}/cancel`),
+  remove: (id: string) => request<{ removed: string }>('DELETE', `/api/jobs/${id}`),
+  models: (weights = true) => request<ModelFile[]>('GET', `/api/models?weights=${weights}`),
+  useModel: (agent: string, model: string, new_name?: string) =>
+    request<Record<string, unknown>>('POST', '/api/agents/use-model', { agent, model, new_name }),
+};
