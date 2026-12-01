@@ -37,7 +37,9 @@ export interface Cameras {
 }
 
 export interface LiveSettings {
-  source: { camera: string | { model: string; serial: string | null } } | { recording: string; loop?: boolean; speed?: number };
+  source:
+    | { camera: string | { model: string; serial: string | null } }
+    | { recording: string; loop?: boolean; speed?: number; start_s?: number };
   window_ms?: number | null;
   frame?: string | null;
   agent?: string | null;
@@ -47,6 +49,16 @@ export interface LiveSettings {
 }
 
 export type LiveDisplay = Pick<LiveSettings, 'tiles' | 'detections' | 'pixels'>;
+
+export interface RecordingInfo {
+  path: string;
+  duration_s: number | null;
+  seekable: boolean;
+  width: number;
+  height: number;
+  size: number;
+  format: string | null;
+}
 
 export interface LiveStatus {
   running: boolean;
@@ -134,6 +146,8 @@ export const api = {
   liveStop: () => request<LiveStatus>('POST', '/api/live/stop'),
   liveStatus: () => request<LiveStatus>('GET', '/api/live/status'),
   liveDisplay: (display: LiveDisplay) => request<LiveStatus>('POST', '/api/live/display', display),
+  liveSeek: (position_s: number) => request<LiveStatus>('POST', '/api/live/seek', { position_s }),
+  recordingInfo: (path: string) => request<RecordingInfo>('GET', `/api/recordings/info?path=${encodeURIComponent(path)}`),
   steps: () => request<StepType[]>('GET', '/api/steps'),
   workflows: () => request<{ path: string; workflows: WorkflowConfig[]; layout: Layout }>('GET', '/api/workflows'),
   saveWorkflows: (workflows: WorkflowConfig[], layout: Layout) =>
