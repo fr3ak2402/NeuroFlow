@@ -6,6 +6,8 @@
     POST /api/live/start                start the live view (see live.LiveSettings)
     POST /api/live/stop                 stop it
     POST /api/live/display              show or hide tile grid, detected tiles, target pixels (while running)
+    POST /api/live/seek                 jump to a position of the running recording ({"position_s": ...})
+    GET  /api/recordings/info?path=     length, size and resolution of a recording
     GET  /api/live/status               state and statistics
     WS   /api/live/stream               images: 4 bytes header length, JSON header, JPEG
     GET  /api/steps                     step types for the workflow editor
@@ -141,6 +143,46 @@ def create_app(project: Project) -> FastAPI:
             return live.display(changes)
         except ValueError as error:
             raise fail(error)
+
+    @app.post("/api/live/seek")
+    def live_seek(body: dict = Body(...)):
+        try:
+            return live.seek(float(body.get("position_s", 0)))
+        except (ValueError, TypeError) as error:
+            raise fail(error)
+
+    recording_infos: dict[tuple, dict] = {}
+
+    @app.get("/api/recordings/info")
+    def recording_info(path: str):
+        """Duration (seconds), resolution and size of a recording. .raw files are decoded once
+        for their duration (kept until the file changes)."""
+        import opennve
+
+        file = project.resolve(path)
+        if not file.is_file():
+            raise HTTPException(404, f"recording not found: {path}")
+        key = (str(file), file.stat().st_mtime_ns)
+        if key not in recording_infos:
+            try:
+                with opennve.open_recording(file, zero_time=True) as reader:
+                    try:
+                        first, last = reader.time_range()
+                        duration = (last - first) / 1e6
+                    except (AttributeError, NotImplementedError):
+                        duration = None  # openNVE without time_range()
+                    recording_infos[key] = {
+                        "path": path,
+                        "duration_s": duration,
+                        "seekable": duration is not None and hasattr(reader, "seek"),
+                        "width": reader.width,
+                        "height": reader.height,
+                        "size": file.stat().st_size,
+                        "format": reader.info().get("format"),
+                    }
+            except (ValueError, OSError) as error:
+                raise fail(error)
+        return recording_infos[key]
 
     @app.get("/api/live/status")
     def live_status():
