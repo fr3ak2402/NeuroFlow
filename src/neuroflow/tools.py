@@ -113,9 +113,8 @@ TOOLS: list[dict[str, typing.Any]] = [
             {"name": "agent", "label": "Agent", "type": "agent", "required": True},
             {"name": "devices", "label": "Devices", "type": "choices", "default": ["cpu", "gpu", "npu"], "flag": "--devices",
              "choices": ["cpu", "gpu", "npu"], "empty": True, "help": "each one alone"},
-            {"name": "together", "label": "At the same time", "type": "choices", "default": [], "flag": "--devices",
-             "choices": ["cpu+gpu", "cpu+npu", "gpu+npu", "gpu+gpu"], "empty": True,
-             "help": "the inputs shared between the devices, as in a workflow with a device list; gpu+gpu: two workers on the GPU"},
+            {"name": "together", "label": "CPU + GPU at the same time", "type": "bool", "default": False, "flag": "--devices",
+             "help": "also both together: the inputs shared between CPU and GPU, as in a workflow with \"device\": [\"gpu\", \"cpu\"]"},
             {"name": "recording", "label": "Recording", "type": "recording", "flag": "--recording",
              "placeholder": "random inputs", "help": "takes the inputs from this recording"},
             {"name": "frame", "label": "Frame", "type": "frame", "flag": "--frame", "placeholder": "the agent's frame",
@@ -229,7 +228,7 @@ def command_line(project: Project, tool_id: str, params: dict) -> list[str]:
             continue
         if tool_id == "benchmark" and name in ("devices", "together"):
             if name == "devices":
-                devices = list(value) + list(params.get("together") or [])
+                devices = list(value) + (["cpu+gpu"] if params.get("together") else [])
                 if devices != field["default"] and devices:
                     argv += [flag, ",".join(devices)]
             continue

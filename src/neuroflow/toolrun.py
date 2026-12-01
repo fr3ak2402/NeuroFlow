@@ -124,7 +124,18 @@ def benchmark(request: dict) -> int:
                     frames.append(frame)
                 if len(frames) >= wanted:
                     break
-    devices = list(params.get("devices") or []) + list(params.get("together") or [])
+    devices = list(params.get("devices") or [])
+    if params.get("together"):
+        from opennve.agents import benchmark as benchmark_module
+
+        if hasattr(benchmark_module, "device_parts"):
+            devices.append("cpu+gpu")
+        else:
+            say("note: this openNVE cannot run CPU and GPU together in the benchmark yet (needs a newer openNVE): "
+                "cpu+gpu is left out")
+    if not devices:
+        say("error: no device to run")
+        return 1
     say(f"agent {config.name}: {config.model_path.name} on {', '.join(devices)}")
     results = benchmark_agent(config, devices, frames=frames, count=params.get("inputs", 0))
     say("")
