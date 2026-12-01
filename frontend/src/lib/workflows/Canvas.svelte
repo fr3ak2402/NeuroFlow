@@ -88,7 +88,7 @@
         const kind = (node.data as { kind?: string }).kind;
         return kind === 'source' ? '#34d399' : kind === 'sink' ? '#fb923c' : '#818cf8';
       }}
-      maskColor="rgb(7 8 12 / 0.65)"
+      maskColor="var(--neuroflow-mask)"
     />
     {/if}
   </SvelteFlow>

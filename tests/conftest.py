@@ -28,6 +28,13 @@ WORKFLOW = {
 }
 
 
+@pytest.fixture(autouse=True)
+def user_settings(tmp_path, monkeypatch):
+    """The settings of the user in a temporary folder (not in the home folder)."""
+    monkeypatch.setenv("NEUROFLOW_CONFIG_DIR", str(tmp_path / "user"))
+    return tmp_path / "user"
+
+
 @pytest.fixture
 def project(tmp_path):
     """A project: data/recording.h5 (64 x 48, 2 s), config/frames.json, config/workflows.json."""

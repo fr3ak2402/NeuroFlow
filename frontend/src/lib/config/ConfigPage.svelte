@@ -243,7 +243,7 @@
         <button
           class={[
             'flex items-center gap-2 rounded-md px-3 py-1.5 text-sm transition',
-            kind === t.id ? 'bg-ink-700 text-white shadow' : 'text-ink-400 hover:text-ink-200',
+            kind === t.id ? 'bg-ink-700 text-ink-50 shadow' : 'text-ink-400 hover:text-ink-200',
           ]}
           onclick={() => (kind = t.id)}
         >
@@ -274,7 +274,7 @@
           <button
             class={[
               'flex flex-col items-start rounded-lg px-3 py-2 text-left transition',
-              i === index ? 'bg-ink-800 text-white' : 'text-ink-300 hover:bg-ink-800/60',
+              i === index ? 'bg-ink-800 text-ink-50' : 'text-ink-300 hover:bg-ink-800/60',
             ]}
             onclick={() => (selected[kind] = i)}
           >
