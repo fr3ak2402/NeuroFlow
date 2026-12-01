@@ -1,0 +1,81 @@
+# Models
+
+**Models** runs openNVE's model tools from forms. Choose a tool at the top left, fill in the form and press **Start**. Each run is a **job**: it runs in the background with a live log, a progress bar and a report, and stays in the list on the right — also after a restart.
+
+![Quantization with QAT](../models.png)
+
+Drop-downs offer the files of the project folder only: put models, weights and recordings into it (for instance `models/` and `data/`).
+
+## Quantize
+
+Makes an **int8 TensorFlow Lite model** (`.tflite`) of an agent's model: four times smaller, faster on the CPU, and needed for most NPUs.
+
+| Field | What to enter |
+|---|---|
+| **Agent** | the agent whose model is quantized; it must be a float model (`.keras`, `.h5`, SavedModel) |
+| **Recordings** | typical recordings, ideally the training data; tick several |
+| **Frame** | empty: the agent's frame configuration |
+| **Output** | empty: `<model>_int8.tflite` next to the model |
+| **Quantization aware training (QAT)** | **on** is recommended: the network is trained further with the int8 rounding and stays as accurate as the float model; off is faster but often less accurate |
+| **Inputs / Comparison inputs** | empty: 500 / 200, with QAT 20000 / 1000 |
+| **Epochs** (QAT) | training passes; 5 is a good start |
+| **Share of target tiles** (QAT) | share of training inputs that contain your target classes; 0.5 balances rare targets (insects) against background |
+| **Target weight** (QAT) | how much target pixels count in the training; higher finds more targets but also more false ones |
+
+*Advanced* holds the sampling of the recordings, the time window, int8 inputs and outputs, the random seed and the sensor size.
+
+**The report:**
+
+- **Agreement:** share of pixels or inputs with the same class as the float model — close to 100 % is the goal.
+- **Target class:** IoU and the share of the original target pixels the int8 model also finds.
+- **Size**, method and time; with QAT a chart of the training per epoch.
+- A warning if the int8 model clearly differs: then use QAT, more recordings, more inputs or more epochs.
+
+**Add agent “…”** adds a copy of the agent with the new model to `agents.json`; **Use in “…”** replaces the model of the agent. **Try it in the live view** compares it with the original right away.
+
+## Transfer weights
+
+Copies **trained weights** into a network of the same layers and saves a complete model. Use it when you only have weights (for instance `unet_tiled.weights.h5`) or a model that loads only with an old Keras or Python version.
+
+| Field | What to enter |
+|---|---|
+| **Trained weights** | `.weights.h5` (Keras 3), `.h5` (Keras 2) or `.keras` |
+| **Destination** | `UNet` (openNVE builds it to match the weights), or a `.keras` file whose structure is used |
+| **Output** | where the result is saved, for instance `models/unet.keras` |
+| **Reference** | optional: a model that already contains the weights; the outputs are compared |
+| **Pair layers** | `auto`; `name` or `order` if auto does not find the pairs |
+| *Advanced* → **Input size** | `80x80` (height × width) for `UNet` without a reference |
+| *Advanced* → **Network options** | `key=value` options of the destination network, for instance `final_activation=softmax` |
+
+The report shows the transferred layers, the largest difference and the share of equal classes compared with the reference (0 and 100 % for a perfect transfer). Put the output into an agent under [Configuration](configuration.md#agents).
+
+## Benchmark
+
+Compares the devices for an agent: time per input, inputs per second, and whether the results agree with the first device.
+
+| Field | What to enter |
+|---|---|
+| **Agent** | the agent to measure |
+| **Devices** | `cpu`, `gpu`, `npu`: each one alone |
+| **CPU + GPU at the same time** | also both together: the inputs are shared, as in a workflow with `"device": ["gpu", "cpu"]` |
+| **Recording** | empty: random inputs; or windows of a recording (more realistic) |
+| **Windows**, **Window (ms)** | how many windows of the recording, and their length |
+
+**Runs on** shows where the model really ran: without a GPU or NPU, or if the device cannot run the model, openNVE uses the CPU and says why. Models need the right format for each device:
+
+- **GPU:** `.keras` with TensorFlow's GPU support (macOS: `tensorflow-metal`), or `.tflite`.
+- **NPU:** `.tflite` only — quantize first.
+
+For *CPU + GPU* the report shows how the inputs were shared and whether the combination beats the best single device. With `.tflite` models it rarely does: LiteRT blocks Python while the GPU computes, so the CPU waits.
+
+## Check configuration
+
+Validates the configuration files of the project and, with *Load the agent models*, loads every agent's model once. Use it after editing files by hand or moving models.
+
+## Jobs
+
+- The list on the right holds the last 50 jobs (in `.neuroflow/jobs/` of the project). Click one to see its log and report; the bin removes it.
+- **Cancel** stops a running job.
+- **Settings** loads the parameters of a job back into the form, to run it again with changes.
+- *TensorFlow messages* shows the internal TensorFlow lines that are hidden by default.
+- Under every form, **Command line** shows the same job as an `opennve` command, to run it in a terminal or on another computer.
