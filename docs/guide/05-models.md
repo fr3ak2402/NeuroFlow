@@ -66,6 +66,8 @@ Compares the devices for an agent: time per input, inputs per second, and whethe
 - **GPU:** `.keras` with TensorFlow's GPU support (macOS: `tensorflow-metal`), or `.tflite`.
 - **NPU:** `.tflite` only — quantize first.
 
+Below the table, **Measured on** names the computer of the measurement (processor, CPUs, RAM, system); open it for the details. It is kept with the job, so old results still say where they come from.
+
 For *CPU + GPU* the report shows how the inputs were shared and whether the combination beats the best single device. With `.tflite` models it rarely does: LiteRT blocks Python while the GPU computes, so the CPU waits.
 
 ## Check configuration

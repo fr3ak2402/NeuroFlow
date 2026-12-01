@@ -81,6 +81,7 @@ cd frontend && npm run dev         # the user interface with hot reload on http:
 
 | | |
 |---|---|
+| `GET /api/system` | the computer: processor, cores, RAM, GPUs, NPUs, LiteRT (`?refresh=true` searches again) |
 | `GET /api/project` | names of the cameras, frame configurations, agents and workflows; recordings |
 | `GET /api/cameras` | connected and configured cameras |
 | `POST /api/live/start` | `{"source": {"recording": "data/x.h5", "loop": true, "speed": 1, "start_s": 2.5} \| {"camera": "left"}, "window_ms": 40, "frame": "tiles80", "agent": "insects", "tiles": true}` |
