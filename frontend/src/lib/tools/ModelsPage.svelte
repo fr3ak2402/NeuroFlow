@@ -54,7 +54,7 @@
   const running = $derived(jobs.filter((j) => j.state === 'running').length);
 
   // TensorFlow / absl messages: dimmed and hidden by default
-  const SYSTEM = /^(WARNING: All log messages|[IWE]\d{4} |=== Source Location|external\/|WARNING:absl|INFO: Created TensorFlow|fully_quantize:|\s*\/.*site-packages\/.*Warning|\s+warnings\.warn|W\d{4})/;
+  const SYSTEM = /^(WARNING: All log messages|[IWE]\d{4} |=== Source Location|external\/|WARNING:absl|WARNING:tensorflow|INFO: Created TensorFlow|fully_quantize:|\s*\/.*site-packages\/.*Warning|\s+warnings\.warn|W\d{4})/;
   const shownLog = $derived(showSystem ? log : log.filter((line) => !SYSTEM.test(line)));
   const hidden = $derived(log.length - shownLog.length);
 
