@@ -1,6 +1,8 @@
 """The NeuroFlow server: a REST API and WebSocket for the user interface, and the built frontend.
 
     GET  /api/info                      versions and the project
+    GET  /api/networks/inspect?path=     layers, connections and weight statistics of a model
+    GET  /api/networks/values?path=&layer=&weight=   the values of a weight (float32)
     GET  /api/system                    the computer: processor, cores, RAM, GPUs, NPUs (?refresh=true)
     GET  /api/project                   names of the cameras, frame configurations, agents, workflows; recordings
     GET  /api/cameras                   connected and configured cameras
@@ -42,7 +44,7 @@ from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import __version__, configs, settings as user_settings, system as system_info, tools, workflows
+from . import __version__, configs, networks as network_views, settings as user_settings, system as system_info, tools, workflows
 from .live import LiveManager
 from .project import Project
 
@@ -61,6 +63,7 @@ def create_app(project: Project) -> FastAPI:
     runner = workflows.Runner(project)
     jobs = tools.JobManager(project)
     machine = system_info.SystemInfo().start()
+    networks = network_views.Networks(project)
     workflows.PREVIEW_HUB = live.hub
 
     @contextlib.asynccontextmanager
@@ -92,6 +95,35 @@ def create_app(project: Project) -> FastAPI:
             "platform": platform.platform(terse=True),
             "project": project.summary(),
         }
+
+    # ------------------------------------------------------------------ networks
+
+    @app.get("/api/networks/agents")
+    def network_agents():
+        return networks.agents()
+
+    @app.get("/api/networks/inspect")
+    def network_inspect(path: str, safe: bool = True):
+        try:
+            return networks.summary(path, safe)
+        except FileNotFoundError as error:
+            raise fail(error, 404)
+        except Exception as error:
+            raise fail(error)
+
+    @app.get("/api/networks/values")
+    def network_values(path: str, layer: str, weight: str = "0", safe: bool = True):
+        """The values of a weight: float32 bytes (little endian), the shape in X-Shape."""
+        from fastapi import Response
+
+        try:
+            data, shape = networks.values(path, layer, int(weight) if weight.isdigit() else weight, safe)
+        except FileNotFoundError as error:
+            raise fail(error, 404)
+        except Exception as error:
+            raise fail(error)
+        return Response(data, media_type="application/octet-stream",
+                        headers={"X-Shape": ",".join(str(d) for d in shape), "Access-Control-Expose-Headers": "X-Shape"})
 
     @app.get("/api/system")
     def system(refresh: bool = False, wait: float = 0.0):

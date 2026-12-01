@@ -316,3 +316,29 @@ export const toolsApi = {
   useModel: (agent: string, model: string, new_name?: string) =>
     request<Record<string, unknown>>('POST', '/api/agents/use-model', { agent, model, new_name }),
 };
+
+// ------------------------------------------------------------------ networks
+
+export const networksApi = {
+  agents: () => request<{ agent: string; model: string; exists: boolean; safe_mode: boolean }[]>('GET', '/api/networks/agents'),
+  inspect: (path: string, safe = true) =>
+    request<any>('GET', `/api/networks/inspect?path=${encodeURIComponent(path)}&safe=${safe}`),
+};
+
+/** The values of a weight (float32) and its shape. */
+export async function networkValues(path: string, layer: string, weight: number | string, safe = true) {
+  const response = await fetch(
+    `/api/networks/values?path=${encodeURIComponent(path)}&layer=${encodeURIComponent(layer)}&weight=${encodeURIComponent(String(weight))}&safe=${safe}`,
+  );
+  if (!response.ok) {
+    let message = response.statusText;
+    try {
+      message = (await response.json()).detail ?? message;
+    } catch {
+      /* not JSON */
+    }
+    throw new Error(message);
+  }
+  const shape = (response.headers.get('X-Shape') ?? '').split(',').filter(Boolean).map(Number);
+  return { values: new Float32Array(await response.arrayBuffer()), shape };
+}
