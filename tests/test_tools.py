@@ -118,7 +118,8 @@ def test_system_summary(client):
     from neuroflow.system import summary
 
     info = {
-        "os": {"name": "macOS 27.2.1"}, "machine": "arm64", "python": "3.14.10", "model": None,
+        "os": {"name": "macOS 27.2.1"}, "machine": "arm64", "python": "3.14.10", "model": "Mac Studio (2025)",
+        "model_identifier": "Mac16,9",
         "processor": "Apple M4 Max", "logical_cpus": 16, "physical_cores": 16, "usable_cpus": 16,
         "memory": {"total": 48 * 1024 ** 3, "available": None, "limit": None},
         "gpus": [{"type": "gpu", "name": "Apple M4 Max", "vendor": "Apple", "memory": None, "driver": "40 cores"}],
@@ -129,6 +130,7 @@ def test_system_summary(client):
     result = summary(info, "1.3.0", "335.2026")
     assert result["text"].splitlines() == [
         "macOS 27.2.1 (arm64), Python 3.14.10, openNVE 1.3.0 (build 335.2026)",
+        "  model       Mac Studio (2025) (Mac16,9)",
         "  processor   Apple M4 Max",
         "  CPU         16 logical CPUs, 16 physical cores, openNVE uses 16",
         "  RAM         48.0 GB",
@@ -136,7 +138,7 @@ def test_system_summary(client):
         "  NPU         Apple Neural Engine",
         "  LiteRT      2.4.1: GPU via Metal",
     ]
-    assert result["short"] == "Apple M4 Max, 16 CPUs, 48.0 GB RAM, macOS 27.2.1"
+    assert result["short"] == "Mac Studio (2025), Apple M4 Max, 16 CPUs, 48.0 GB RAM, macOS 27.2.1"
     # the server: this computer, in the background
     data = client.get("/api/system?wait=15").json()
     assert data["ready"] and data.get("error") is None, data

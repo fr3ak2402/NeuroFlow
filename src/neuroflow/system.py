@@ -2,6 +2,7 @@
 processor, CPU cores, RAM, GPUs, NPUs, LiteRT and PyTorch, as a short summary:
 
     macOS 27.2.1 (arm64), Python 3.14.10, openNVE 1.3.0 (build 335.2026)
+      model       Mac Studio (2025) (Mac16,9)
       processor   Apple M4 Max
       CPU         16 logical CPUs, 16 physical cores, openNVE uses 16
       RAM         48.0 GB
@@ -46,8 +47,10 @@ def summary(info: dict[str, typing.Any], version: typing.Optional[str] = None, b
     if version:
         headline += f", openNVE {version}" + (f" (build {build})" if build else "")
     rows: list[list[str]] = []
-    if info.get("model"):
-        rows.append(["model", str(info["model"])])
+    model = info.get("model")
+    identifier = info.get("model_identifier")
+    if model:
+        rows.append(["model", str(model) + (f" ({identifier})" if identifier and identifier != model else "")])
     rows.append(["processor", str(info.get("processor") or "-")])
     cpu = f"{info.get('logical_cpus')} logical CPUs"
     if info.get("physical_cores"):
@@ -80,6 +83,7 @@ def summary(info: dict[str, typing.Any], version: typing.Optional[str] = None, b
             gpu += f" ({pytorch['gpu_name']})"
         rows.append(["PyTorch", f"{pytorch['version']}: " + (f"GPU via {gpu}" if gpu else "CPU only")])
     short = ", ".join(filter(None, [
+        str(model or ""),
         str(info.get("processor") or ""),
         f"{info.get('usable_cpus') or info.get('logical_cpus')} CPUs",
         _bytes(memory.get("total")) + " RAM" if memory.get("total") else "",
