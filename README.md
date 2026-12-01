@@ -18,6 +18,7 @@ Neuromorphic processing workflows: a user interface for [openNVE](https://github
   - **Check configuration:** validate the configuration files and load the agents' models.
   - Each form shows the equivalent `opennve` command. Jobs run in their own process (cancel stops them) and are kept in `.neuroflow/jobs/` of the project.
 - **Project:** the configuration files and the recordings of the project folder.
+- **Help** (bottom left): a guide to every page, field and tool, with search (`Ctrl+K`). The **?** next to each page title opens its part. The guide is [`docs/guide/`](docs/guide/01-getting-started.md) of this repository, built into the app.
 - **Settings** (gear at the bottom left): light, dark or system theme. Settings belong to the user, not the project. They are stored in `settings.json` in the configuration folder of the user (macOS `~/Library/Application Support/NeuroFlow`, Windows `%APPDATA%\NeuroFlow`, Linux `~/.config/neuroflow`).
 
 ![Live view with an agent](docs/live-view.png)
@@ -28,6 +29,8 @@ Neuromorphic processing workflows: a user interface for [openNVE](https://github
 ![Recording slider](docs/live-slider.png)
 
 ![Models: quantization with QAT](docs/models.png)
+
+![Help](docs/help.png)
 
 ## Installation
 
