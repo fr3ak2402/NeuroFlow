@@ -1,5 +1,6 @@
 <script lang="ts">
   import HelpLink from './help/HelpLink.svelte';
+  import SystemInfo from './SystemInfo.svelte';
   import { FileJson, FileVideo, RefreshCw, TriangleAlert } from '@lucide/svelte';
   import type { Info, ProjectInfo } from './api';
 
@@ -91,6 +92,9 @@
         <div><dt class="text-ink-400">Python</dt><dd class="font-mono">{info?.python ?? '–'}</dd></div>
         <div><dt class="text-ink-400">Platform</dt><dd class="truncate font-mono" title={info?.platform}>{info?.platform ?? '–'}</dd></div>
       </dl>
+      <div class="mt-5 border-t border-ink-800 pt-4">
+        <SystemInfo />
+      </div>
     </section>
   </div>
 </div>
