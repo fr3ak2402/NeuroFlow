@@ -1,4 +1,5 @@
 <script lang="ts">
+  import HelpLink from '../help/HelpLink.svelte';
   import { onMount, tick } from 'svelte';
   import { SvelteFlowProvider, type Edge } from '@xyflow/svelte';
   import { CircleStop, Maximize2, Play, Plus, Save, Trash2, TriangleAlert, Workflow } from '@lucide/svelte';
@@ -281,7 +282,7 @@
 <div class="flex h-full flex-col">
   <header class="flex items-center gap-3 border-b border-ink-800 px-6 py-3">
     <div class="mr-2">
-      <h1 class="text-lg font-semibold tracking-tight">Workflows</h1>
+      <h1 class="flex items-center gap-1.5 text-lg font-semibold tracking-tight">Workflows <HelpLink topic="workflows" /></h1>
       <p class="font-mono text-xs text-ink-400">{path}</p>
     </div>
 

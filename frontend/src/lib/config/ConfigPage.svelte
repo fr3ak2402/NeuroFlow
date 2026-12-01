@@ -1,4 +1,5 @@
 <script lang="ts">
+  import HelpLink from '../help/HelpLink.svelte';
   import { onMount } from 'svelte';
   import {
     Braces,
@@ -235,7 +236,7 @@
 <div class="flex h-full flex-col">
   <header class="flex items-center gap-4 border-b border-ink-800 px-6 py-3">
     <div>
-      <h1 class="text-lg font-semibold tracking-tight">Configuration</h1>
+      <h1 class="flex items-center gap-1.5 text-lg font-semibold tracking-tight">Configuration <HelpLink topic="configuration" section={kind} /></h1>
       <p class="font-mono text-xs text-ink-400">{file?.path ?? ''}{file && !file.exists ? ' (new)' : ''}</p>
     </div>
     <div class="ml-6 flex gap-1 rounded-lg border border-ink-700 bg-ink-900 p-1">

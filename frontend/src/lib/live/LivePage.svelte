@@ -1,4 +1,5 @@
 <script lang="ts">
+  import HelpLink from '../help/HelpLink.svelte';
   import { onMount } from 'svelte';
   import { Camera, CircleStop, FileVideo, Play, RefreshCw, Radio, SkipBack } from '@lucide/svelte';
   import { api, liveStream, type Cameras, type LiveSettings, type LiveStatus, type ProjectInfo, type RecordingInfo } from '../api';
@@ -222,7 +223,7 @@
 <div class="flex h-full flex-col">
   <header class="flex items-center gap-4 border-b border-ink-800 px-6 py-4">
     <div>
-      <h1 class="text-lg font-semibold tracking-tight">Live view</h1>
+      <h1 class="flex items-center gap-1.5 text-lg font-semibold tracking-tight">Live view <HelpLink topic="live-view" /></h1>
       <p class="text-sm text-ink-400">Events of a camera or a recording, as frames with tiles and agent results.</p>
     </div>
     <div class="ml-auto flex items-center gap-2">

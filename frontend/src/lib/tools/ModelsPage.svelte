@@ -1,4 +1,5 @@
 <script lang="ts">
+  import HelpLink from '../help/HelpLink.svelte';
   import { onMount, tick } from 'svelte';
   import {
     ArrowRightLeft,
@@ -47,6 +48,8 @@
   let console_: HTMLDivElement | undefined = $state();
 
   const tool = $derived(tools.find((t) => t.id === toolId));
+  // the part of the guide for the chosen tool
+  const helpSection = $derived(({ quantize: 'quantize', transfer: 'transfer-weights', benchmark: 'benchmark', check: 'check-configuration' } as Record<string, string>)[toolId] ?? '');
   const params = $derived(values[toolId] ?? {});
   const fields = $derived(tool?.fields.filter((f) => visible(f.show_if, params)) ?? []);
   const basic = $derived(fields.filter((f) => !f.advanced));
@@ -270,7 +273,7 @@
 <div class="flex h-full flex-col">
   <header class="flex items-center gap-4 border-b border-ink-800 px-6 py-4">
     <div>
-      <h1 class="text-lg font-semibold tracking-tight">Models</h1>
+      <h1 class="flex items-center gap-1.5 text-lg font-semibold tracking-tight">Models <HelpLink topic="models" section={helpSection} /></h1>
       <p class="text-sm text-ink-400">Quantize, transfer and benchmark the agents' networks with openNVE.</p>
     </div>
     {#if running}
@@ -303,7 +306,9 @@
         </div>
 
         {#if tool && values[toolId]}
-          <p class="-mt-1 text-xs leading-relaxed text-ink-400">{tool.summary}.</p>
+          <p class="-mt-1 text-xs leading-relaxed text-ink-400">
+            {tool.summary}. <a class="text-accent-400 hover:underline" href={`#/help/models/${helpSection}`}>What to enter</a>
+          </p>
           <section class="flex flex-col gap-4">
             {#each basic as field (field.name)}
               <ToolField
