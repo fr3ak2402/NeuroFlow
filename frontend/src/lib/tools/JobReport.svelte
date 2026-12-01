@@ -1,0 +1,297 @@
+<script lang="ts">
+  import { CircleAlert, CircleCheck, Plus, Radio, Replace } from '@lucide/svelte';
+  import { toolsApi, type Job } from '../api';
+
+  let { job, agents, onagents }: { job: Job; agents: string[]; onagents?: () => void } = $props();
+
+  const report = $derived(job.report ?? {});
+  let busy = $state(false);
+  let applied = $state<{ text: string; agent: string } | null>(null);
+  let problem = $state<string | null>(null);
+
+  const percent = (value: number | null | undefined, digits = 1) =>
+    value == null ? '–' : `${(value * 100).toFixed(digits)} %`;
+  const megabytes = (bytes: number | null | undefined) => (bytes == null ? '–' : `${(bytes / 1e6).toFixed(2)} MB`);
+
+  // the new agent: <agent>_int8, or _int8_2, … if it exists
+  const newName = $derived.by(() => {
+    const base = `${report.agent ?? 'agent'}_${report.method === 'qat' ? 'qat' : 'int8'}`;
+    let name = base;
+    for (let n = 2; agents.includes(name); n++) name = `${base}_${n}`;
+    return name;
+  });
+
+  async function useModel(asNew: boolean) {
+    busy = true;
+    problem = null;
+    try {
+      const name = asNew ? newName : report.agent;
+      await toolsApi.useModel(report.agent, report.agent_model, asNew ? newName : undefined);
+      applied = {
+        text: asNew ? `Agent “${name}” added with ${report.agent_model}.` : `Agent “${name}” now uses ${report.agent_model}.`,
+        agent: name,
+      };
+      onagents?.();
+    } catch (error) {
+      problem = (error as Error).message;
+    } finally {
+      busy = false;
+    }
+  }
+
+  // QAT history: agreement and IoU of the first target class per epoch
+  const history = $derived<any[]>(Array.isArray(report.history) ? report.history : []);
+  const firstClass = $derived(history.length ? Object.keys(history[0].classes ?? {})[0] : undefined);
+  // the range of the values with some space, in steps of 5 %
+  function range(series: (number | null)[][]) {
+    const all = series.flat().filter((v): v is number => v != null);
+    if (!all.length) return [0, 1];
+    const low = Math.max(0, Math.floor((Math.min(...all) - 0.02) * 20) / 20);
+    const high = Math.min(1, Math.ceil((Math.max(...all) + 0.02) * 20) / 20);
+    return [low, Math.max(high, low + 0.05)];
+  }
+  function line(values: (number | null)[], width: number, height: number, [low, high]: number[]) {
+    const points = values
+      .map((v, i) => (v == null ? null : [(i / Math.max(1, values.length - 1)) * width, height - ((v - low) / (high - low)) * height]))
+      .filter((p): p is number[] => p !== null);
+    return points.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+  }
+</script>
+
+{#if job.tool === 'quantize' && job.report}
+  {@const classes = Object.entries(report.classes ?? {}) as [string, any][]}
+  {@const good = report.agreement != null && report.agreement >= 0.995 && classes.every(([, c]) => c.iou == null || c.iou >= 0.9)}
+  <div class="flex flex-col gap-4">
+    <div class="flex flex-wrap items-center gap-2 ">
+      <span class="chip">{report.project_output ?? report.output}</span>
+      {#if report.agent_model}
+        <div class="ml-auto flex gap-2">
+          <button class="btn-ghost" disabled={busy || !!applied} onclick={() => useModel(true)}>
+            <Plus class="size-4" />Add agent “{newName}”
+          </button>
+          <button class="btn-ghost" disabled={busy || !!applied} onclick={() => useModel(false)}>
+            <Replace class="size-4" />Use in “{report.agent}”
+          </button>
+        </div>
+      {/if}
+    </div>
+    {#if applied}
+      <p class="flex items-center gap-2 text-sm text-emerald-400">
+        <CircleCheck class="size-4" />{applied.text}
+        <a class="ml-auto inline-flex items-center gap-1.5 text-accent-400 hover:underline" href={`#/live?agent=${encodeURIComponent(applied.agent)}`}>
+          <Radio class="size-3.5" />Try it in the live view
+        </a>
+      </p>
+    {/if}
+    {#if problem}<p class="text-sm text-rose-400">{problem}</p>{/if}
+    <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div class="rounded-lg border border-ink-700/70 bg-ink-900/60 p-3">
+        <div class="label">Agreement</div>
+        <div class={['mt-1 font-mono text-xl', report.agreement == null ? 'text-ink-400' : good ? 'text-emerald-400' : 'text-amber-400']}>
+          {percent(report.agreement, 2)}
+        </div>
+        <div class="text-[11px] text-ink-500">same class as the float model</div>
+      </div>
+      <div class="rounded-lg border border-ink-700/70 bg-ink-900/60 p-3">
+        <div class="label">Size</div>
+        <div class="mt-1 font-mono text-xl text-ink-100">{megabytes(report.output_bytes)}</div>
+        <div class="text-[11px] text-ink-500">
+          from {megabytes(report.model_bytes)}{report.model_bytes && report.output_bytes ? ` · ${(report.model_bytes / report.output_bytes).toFixed(1)}× smaller` : ''}
+        </div>
+      </div>
+      <div class="rounded-lg border border-ink-700/70 bg-ink-900/60 p-3">
+        <div class="label">Method</div>
+        <div class="mt-1 text-xl text-ink-100">{report.method === 'qat' ? 'QAT' : 'Post-training'}</div>
+        <div class="text-[11px] text-ink-500">
+          {report.calibration} inputs{report.target_inputs != null ? ` (${report.target_inputs} with targets)` : ''} · {report.validation} compared
+        </div>
+      </div>
+      <div class="rounded-lg border border-ink-700/70 bg-ink-900/60 p-3">
+        <div class="label">Time</div>
+        <div class="mt-1 font-mono text-xl text-ink-100">{report.seconds} s</div>
+        <div class="text-[11px] text-ink-500">{report.int8_io ? 'int8' : 'float32'} inputs / outputs</div>
+      </div>
+    </div>
+
+    {#if classes.length}
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="text-left text-[11px] uppercase tracking-wider text-ink-500">
+            <th class="pb-1.5 font-medium">Target class</th>
+            <th class="pb-1.5 font-medium">IoU</th>
+            <th class="pb-1.5 font-medium">Found of the original</th>
+            <th class="pb-1.5 text-right font-medium">Pixels</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each classes as [name, c] (name)}
+            <tr class="border-t border-ink-800">
+              <td class="py-1.5 font-mono text-ink-200">class {name}</td>
+              <td class="py-1.5">
+                <div class="flex items-center gap-2">
+                  <div class="h-1.5 w-24 overflow-hidden rounded-full bg-ink-800">
+                    <div class="h-full rounded-full bg-accent-500" style={`width: ${(c.iou ?? 0) * 100}%`}></div>
+                  </div>
+                  <span class="font-mono text-ink-200">{percent(c.iou)}</span>
+                </div>
+              </td>
+              <td class="py-1.5 font-mono text-ink-200">{percent(c.recall)}</td>
+              <td class="py-1.5 text-right font-mono text-ink-400">{c.pixels?.toLocaleString()}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    {/if}
+
+    {#if history.length > 1}
+      {@const agreement = history.map((h) => h.agreement ?? null)}
+      {@const iou = history.map((h) => (firstClass ? (h.classes?.[firstClass]?.iou ?? null) : null))}
+      {@const span = range([agreement, iou])}
+      <div>
+        <div class="mb-2 flex items-center gap-4 text-xs text-ink-400">
+          <span class="label">Training</span>
+          <span class="flex items-center gap-1.5"><span class="h-0.5 w-3 rounded bg-accent-400"></span>same class</span>
+          {#if firstClass}<span class="flex items-center gap-1.5"><span class="h-0.5 w-3 rounded bg-amber-400"></span>IoU class {firstClass}</span>{/if}
+          <span class="ml-auto">simulated int8, per epoch</span>
+        </div>
+        <div class="flex gap-2">
+          <div class="flex h-24 flex-col justify-between py-0 text-right font-mono text-[10px] leading-none text-ink-500">
+            <span>{Math.round(span[1] * 100)} %</span><span>{Math.round(((span[0] + span[1]) / 2) * 100)} %</span><span>{Math.round(span[0] * 100)} %</span>
+          </div>
+          <div class="min-w-0 flex-1">
+            <svg viewBox="0 0 400 90" class="h-24 w-full overflow-visible" preserveAspectRatio="none">
+              {#each [0, 0.5, 1] as y (y)}
+                <line x1="0" x2="400" y1={90 - y * 90} y2={90 - y * 90} class="stroke-ink-800" stroke-width="1" vector-effect="non-scaling-stroke" />
+              {/each}
+              <path d={line(agreement, 400, 90, span)} fill="none" class="stroke-accent-400" stroke-width="2" vector-effect="non-scaling-stroke" />
+              <path d={line(iou, 400, 90, span)} fill="none" class="stroke-amber-400" stroke-width="2" vector-effect="non-scaling-stroke" />
+            </svg>
+            <div class="mt-1 flex justify-between font-mono text-[10px] text-ink-500">
+              {#each history as h (h.epoch)}<span>{h.epoch === 0 ? 'start' : `epoch ${h.epoch}`}</span>{/each}
+            </div>
+          </div>
+        </div>
+      </div>
+    {/if}
+
+    {#if !good && report.agreement != null}
+      <p class="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-200 light:text-amber-800">
+        <CircleAlert class="mt-0.5 size-4 shrink-0" />
+        {report.method === 'qat'
+          ? 'The int8 model still differs from the float model: more recordings, inputs or epochs help.'
+          : 'The int8 model differs clearly from the float model: try quantization aware training (QAT).'}
+      </p>
+    {/if}
+
+  </div>
+{:else if job.tool === 'transfer' && job.report}
+  <div class="flex flex-col gap-4">
+    <div class={['flex items-center gap-2 text-base font-medium', report.ok ? 'text-emerald-400' : 'text-rose-400']}>
+      {#if report.ok}<CircleCheck class="size-5" />Weights transferred{:else}<CircleAlert class="size-5" />Check the result{/if}
+    </div>
+    <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div class="rounded-lg border border-ink-700/70 bg-ink-900/60 p-3">
+        <div class="label">Layers</div>
+        <div class="mt-1 font-mono text-xl text-ink-100">{report.layers}</div>
+        <div class="text-[11px] text-ink-500">{report.arrays} weight arrays, paired by {report.match}</div>
+      </div>
+      <div class="rounded-lg border border-ink-700/70 bg-ink-900/60 p-3">
+        <div class="label">Largest difference</div>
+        <div class="mt-1 font-mono text-xl text-ink-100">{report.max_difference == null ? '–' : report.max_difference.toExponential(2)}</div>
+        <div class="text-[11px] text-ink-500">{report.reference ? `to ${report.reference}` : 'no reference'}</div>
+      </div>
+      <div class="rounded-lg border border-ink-700/70 bg-ink-900/60 p-3">
+        <div class="label">Same class</div>
+        <div class="mt-1 font-mono text-xl text-ink-100">{percent(report.same_class, 3)}</div>
+        <div class="text-[11px] text-ink-500">as the reference</div>
+      </div>
+      <div class="rounded-lg border border-ink-700/70 bg-ink-900/60 p-3">
+        <div class="label">Lambda layers</div>
+        <div class="mt-1 font-mono text-xl text-ink-100">{report.replaced_lambdas?.length ?? 0}</div>
+        <div class="truncate text-[11px] text-ink-500">{report.replaced_lambdas?.join(', ') || 'none replaced'}</div>
+      </div>
+    </div>
+    {#each report.warnings ?? [] as warning, index (index)}
+      <p class="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-200 light:text-amber-800">
+        <CircleAlert class="mt-0.5 size-4 shrink-0" />{warning}
+      </p>
+    {/each}
+    {#if report.project_output ?? report.output}<div><span class="chip">{report.project_output ?? report.output}</span></div>{/if}
+  </div>
+{:else if job.tool === 'benchmark' && job.report}
+  {@const results = (report.results ?? []) as any[]}
+  {@const fastest = Math.min(...results.filter((r) => r.ms_per_input != null).map((r) => r.ms_per_input))}
+  <table class="w-full text-sm [&_td]:pr-4 [&_th]:pr-4 [&_th]:whitespace-nowrap [&_td:last-child]:pr-0 [&_th:last-child]:pr-0">
+    <thead>
+      <tr class="text-left text-[11px] uppercase tracking-wider text-ink-500">
+        <th class="pb-1.5 font-medium">Device</th>
+        <th class="pb-1.5 font-medium">Runs on</th>
+        <th class="pb-1.5 text-right font-medium">ms / input</th>
+        <th class="pb-1.5 text-right font-medium">inputs / s</th>
+        <th class="pb-1.5 text-right font-medium">Agreement</th>
+        <th class="pb-1.5 text-right font-medium">Load</th>
+      </tr>
+    </thead>
+    <tbody>
+      {#each results as r (r.requested)}
+        <tr class={['border-t border-ink-800 align-top', r.shares ? 'bg-ink-900/40' : '']}>
+          <td class="py-2 font-mono whitespace-nowrap uppercase text-ink-200">{r.requested}</td>
+          {#if r.error}
+            <td colspan="5" class="py-2 text-rose-400">{r.error}</td>
+          {:else}
+            <td class="py-2 text-ink-300">
+              <span class="whitespace-nowrap">{r.device}</span>
+              {#if r.shares}
+                {@const parts = Object.entries(r.shares) as [string, number][]}
+                <div class="mt-1.5 flex h-1.5 w-40 overflow-hidden rounded-full bg-ink-800" title="share of the inputs per device">
+                  {#each parts as [part, share], index (part)}
+                    <div class={index === 0 ? 'bg-accent-500' : index === 1 ? 'bg-amber-400' : 'bg-emerald-400'} style={`width: ${share * 100}%`}></div>
+                  {/each}
+                </div>
+                <div class="mt-1 flex gap-3 text-[11px] text-ink-400">
+                  {#each parts as [part, share], index (part)}
+                    <span class="flex items-center gap-1">
+                      <span class={['size-1.5 rounded-full', index === 0 ? 'bg-accent-500' : index === 1 ? 'bg-amber-400' : 'bg-emerald-400']}></span>
+                      {Math.round(share * 100)} % {part}
+                    </span>
+                  {/each}
+                </div>
+              {/if}
+              {#if r.note}<div class="mt-1 max-w-md text-[11px] leading-snug text-ink-500">{r.note}</div>{/if}
+            </td>
+            <td class={['py-2 whitespace-nowrap text-right font-mono', r.ms_per_input === fastest ? 'text-emerald-400' : 'text-ink-200']}>{r.ms_per_input.toFixed(2)}</td>
+            <td class="py-2 whitespace-nowrap text-right font-mono text-ink-200">{Math.round(r.inputs_per_second).toLocaleString()}</td>
+            <td class="py-2 whitespace-nowrap text-right font-mono text-ink-200">{percent(r.agreement, 2)}</td>
+            <td class="py-2 whitespace-nowrap text-right font-mono text-ink-400">{Math.round(r.load_ms)} ms</td>
+          {/if}
+        </tr>
+      {/each}
+    </tbody>
+  </table>
+  <p class="mt-2 text-xs text-ink-500">{results[0]?.inputs} inputs; agreement: equal classes compared with {results[0]?.requested?.toUpperCase()}.</p>
+  {#if results.some((r) => r.shares && r.ms_per_input != null)}
+    {@const single = results.filter((r) => !r.shares && r.ms_per_input != null)}
+    {@const best = single.length ? single.reduce((a, b) => (a.ms_per_input <= b.ms_per_input ? a : b)) : null}
+    {#each results.filter((r) => r.shares && r.ms_per_input != null) as r (r.requested)}
+      {@const ran = String(r.device ?? '').split('+')}
+      {@const missing = [...new Set(String(r.requested).split('+').filter((d, i) => d !== ran[i]))]}
+      {#if missing.length}
+        <p class="mt-2 flex items-center gap-2 text-sm text-amber-400 light:text-amber-700">
+          <CircleAlert class="size-4" />
+          {r.requested.toUpperCase()}: {missing.map((d) => d.toUpperCase()).join(', ')} not available (ran on {[...new Set(ran)].map((d) => d.toUpperCase()).join(' + ')}), so this is no real combination.
+        </p>
+      {:else if best}
+        {@const gain = best.ms_per_input / r.ms_per_input}
+        <p class={['mt-2 flex items-center gap-2 text-sm', gain > 1.05 ? 'text-emerald-400' : 'text-amber-400 light:text-amber-700']}>
+          {#if gain > 1.05}<CircleCheck class="size-4" />{:else}<CircleAlert class="size-4" />{/if}
+          {r.requested.toUpperCase()} together is {gain > 1.05 ? `${gain.toFixed(2)}× faster than` : gain < 0.95 ? `${(1 / gain).toFixed(2)}× slower than` : 'about as fast as'}
+          {best.requested.toUpperCase()} alone{gain > 1.05 ? ': worth it' : ': not worth it here'}.
+        </p>
+      {/if}
+    {/each}
+  {/if}
+{:else if job.tool === 'check' && job.report}
+  <div class={['flex items-center gap-2 text-base font-medium', report.ok ? 'text-emerald-400' : 'text-rose-400']}>
+    {#if report.ok}<CircleCheck class="size-5" />All configurations are valid{:else}<CircleAlert class="size-5" />A configuration has an error, see the log{/if}
+  </div>
+{/if}
