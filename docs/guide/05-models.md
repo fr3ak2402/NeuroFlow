@@ -70,6 +70,29 @@ Below the table, **Measured on** names the computer of the measurement (processo
 
 For *CPU + GPU* the report shows how the inputs were shared and whether the combination beats the best single device. With `.tflite` models it rarely does: LiteRT blocks Python while the GPU computes, so the CPU waits.
 
+## Workflow benchmark
+
+Answers *which device setting is the fastest for my workflow on this computer?* It runs the whole workflow once per setting and compares time and results. The model alone does not tell: frames, the other steps and the threads count too.
+
+| Field | What to enter |
+|---|---|
+| **Workflow** | a workflow of `workflows.json` with an agent step, for instance *recording → windows → frames → agent → label_events → write* |
+| **Settings** | `cpu`: all CPU cores; `gpu`: the GPU; `gpu+cpu`: the GPU and the remaining CPU cores at the same time; `npu`, `npu+cpu` likewise. `cpu` always runs first as the reference |
+| **Recording** | empty: the path of the workflow's first step; or another recording |
+| **GPU precision** | `fp16` (faster) or `fp32` (the same results as the CPU) |
+| **Quick run** | only the first 10 blocks, to try the settings quickly |
+| *Advanced* | skip the frame and model measurements, limit the CPU cores, the output folder |
+
+**The report:**
+
+- **Fastest** setting and how much faster it is than the CPU.
+- **Table per setting:** time, tiles per second, speed compared with the CPU, **same events** (share of equal rows of the CSV written by the `write` step, compared with the CPU) and **tiles per device** (for `gpu+cpu` how the tiles were shared). *device not available* means the GPU or NPU was missing and the CPU did the work.
+- **Frames:** time to build a frame and its tiles. **Model alone:** the model on each device, as in [Benchmark](#benchmark).
+- **Steps of the workflow:** threads, items and time per step for each setting.
+- **Measured on:** the computer and the recording.
+
+The outputs of each setting and `benchmark.json` with everything are in `output/benchmark_<date>_<time>/`. Fewer *same events* than 100 % with the GPU is normal with `fp16`: the GPU rounds differently. The same as `opennve benchmark-workflow` in a terminal; needs openNVE 1.3.
+
 ## Check configuration
 
 Validates the configuration files of the project and, with *Load the agent models*, loads every agent's model once. Use it after editing files by hand or moving models.

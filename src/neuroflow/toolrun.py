@@ -153,6 +153,52 @@ def benchmark(request: dict) -> int:
     return 0
 
 
+def workflow_benchmark(request: dict) -> int:
+    import opennve
+
+    from .tools import PROGRESS_MARK
+
+    if not hasattr(opennve, "benchmark_workflow"):
+        say(f"error: openNVE {opennve.__version__} has no workflow benchmark (needs openNVE 1.3 with benchmark_workflow)")
+        return 1
+    params = request["params"]
+    settings = list(params.get("settings") or [])
+    order = (["cpu"] if "cpu" in settings else []) + [item for item in settings if item != "cpu"]
+
+    def progress(line: str) -> None:
+        say(line)
+        if line.startswith("=== ") and line.rstrip().endswith(" ==="):
+            name = line.strip("= \n")
+            if name in order:  # the settings share 10 % .. 95 %
+                fraction = 0.1 + 0.85 * order.index(name) / max(1, len(order))
+                print(PROGRESS_MARK + json.dumps({"fraction": fraction, "stage": f"workflow with {name}"}), flush=True)
+
+    root = pathlib.Path(request["root"])
+    output = pathlib.Path(params.get("output") or "output")
+    report_data = opennve.benchmark_workflow(
+        request["files"]["workflows"], params["workflow"], settings=settings or None, recording=params.get("recording"),
+        precision=params.get("precision", "fp16"), cpus=params.get("cpus"), blocks=10 if params.get("quick") else None,
+        model=not params.get("skip_model"), output=output if output.is_absolute() else root / output, say=progress,
+    )
+    report_data.pop("system", None)  # replaced by the summary
+    try:
+        from .system import collect
+
+        report_data["system"] = collect()
+    except Exception:
+        pass
+    for result in report_data.get("workflows", []):
+        result.pop("threads", None)
+        for key in ("csv", "path"):
+            if result.get(key):
+                result[key] = _relative(result[key], root)
+    for key in ("folder", "path"):
+        if report_data.get(key):
+            report_data[key] = _relative(report_data[key], root)
+    report(report_data)
+    return 0
+
+
 def check(request: dict) -> int:
     from opennve.cli import main
 
@@ -171,7 +217,8 @@ def check(request: dict) -> int:
     return code
 
 
-TOOLS = {"quantize": quantize, "transfer": transfer, "benchmark": benchmark, "check": check}
+TOOLS = {"quantize": quantize, "transfer": transfer, "benchmark": benchmark, "check": check,
+         "workflow-benchmark": workflow_benchmark}
 
 
 def main() -> int:
