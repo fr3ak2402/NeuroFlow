@@ -6,7 +6,7 @@
   // #/help/<topic>/<section>
   function route() {
     const [, , topic, section] = location.hash.split('?')[0].split('/');
-    return { topic: topics.some((t) => t.id === topic) ? topic : topics[0].id, section: section ?? '' };
+    return { topic: topics.some((t) => t.id === topic) ? topic : (topics[0]?.id ?? ''), section: section ?? '' };
   }
 
   let current = $state(route());
@@ -15,8 +15,8 @@
   let article: HTMLElement | undefined = $state();
   let searchField: HTMLInputElement | undefined = $state();
 
-  const topic = $derived(topics.find((t) => t.id === current.topic)!);
-  const index = $derived(topics.indexOf(topic));
+  const topic = $derived(topics.find((t) => t.id === current.topic));
+  const index = $derived(topic ? topics.indexOf(topic) : -1);
   const hits = $derived(search(query));
 
   async function show() {
@@ -138,6 +138,12 @@
               </a>
             {/each}
           </div>
+        </div>
+      {:else if !topic}
+        <div class="mx-auto max-w-xl px-8 py-16 text-center text-ink-400">
+          <BookOpen class="mx-auto mb-3 size-10 text-ink-600" strokeWidth={1.5} />
+          <p class="font-medium text-ink-200">The guide is missing in this build of NeuroFlow.</p>
+          <p class="mt-2 text-sm">It is built from <code>docs/guide/</code> of the repository. Reinstall NeuroFlow from git or from a CI wheel; it is also on GitHub: <a class="text-accent-400 hover:underline" href="https://github.com/fr3ak2402/NeuroFlow/tree/main/docs/guide" target="_blank" rel="noreferrer">docs/guide</a>.</p>
         </div>
       {:else}
         <article class="guide mx-auto max-w-3xl px-8 pt-8 pb-16">
