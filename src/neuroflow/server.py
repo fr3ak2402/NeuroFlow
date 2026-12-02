@@ -265,6 +265,7 @@ def create_app(project: Project) -> FastAPI:
             result["workflows"] = []
             result["errors"]["workflows"] = str(error)
         result["recordings"] = project.recordings()
+        result["tables"] = project.recordings(suffixes=(".csv",))  # for instance the events a workflow wrote
         return result
 
     @app.get("/api/cameras")
