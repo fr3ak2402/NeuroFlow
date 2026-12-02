@@ -2,7 +2,7 @@
 
 Neuromorphic processing workflows: a user interface for [openNVE](https://github.com/fr3ak2402/openNVE), as a desktop window or in the browser.
 
-- **Live view:** show an event camera or a recording (`.raw`, `.h5`), start and stop it, and choose the time window, the frame configuration (time surface, binary, count, tile grid) and an agent whose results are drawn (selected tiles, target pixels). The view shows frames per second, events per second and model time. For recordings a slider shows the position: drag it before starting to choose where playback begins, or while it runs to jump (needs openNVE with `RecordingReader.seek`).
+- **Live view:** show an event camera or a recording (`.raw`, `.h5`), start and stop it, and choose the time window, the frame configuration (time surface, binary, count, tile grid) and an agent whose results are drawn (selected tiles, target pixels). The view shows frames per second, events per second and model time. For recordings a slider shows the position: drag it before starting to choose where playback begins, or while it runs to jump (needs openNVE with `RecordingReader.seek`). With a camera, **Record** writes its events to an `.h5` file (name, optional maximum length, REC indicator, then Play or open in Files).
 - **Workflow editor:** build openNVE workflows from nodes, as in Unreal Blueprints. Every openNVE step type is a node, including steps of plugins, with its parameters and defaults. Steps are connected into a chain, saved to `workflows.json` and run from the editor. While a workflow runs, each node shows its items and time per item, and the log appears below the canvas. A `preview` step shows a running workflow in the live view.
 - **Configuration:** create and edit agents (`agents.json`), frame configurations (`frames.json`) and cameras (`cameras.json`) in forms.
   - The forms come from the openNVE configuration classes, with every field, its default, its allowed values and its description. New openNVE options appear without a NeuroFlow update.
@@ -113,6 +113,7 @@ cd frontend && npm run dev         # the user interface with hot reload on http:
 | `GET /api/tools`, `POST /api/tools/command` | the model tools and their fields; the `opennve` command of `{"tool", "params"}` |
 | `GET /api/jobs`, `POST /api/jobs` | the jobs; start `{"tool": "quantize", "params": {"agent": "insects", "data": ["data/x.h5"], "qat": true}}` |
 | `GET /api/jobs/{id}?since=n`, `POST /api/jobs/{id}/cancel`, `DELETE /api/jobs/{id}` | state, progress, report and the log from line n on; cancel; remove |
+| `POST /api/live/record`, `POST /api/live/record/stop` | record the running camera to an HDF5 file (`{"path": "data/recordings/x.h5", "max_s": 60}`, both optional); the status has `recording` and `last_recording` |
 | `POST /api/live/seek` | `{"position_s": 2.5}`: jump in the running recording |
 | `GET /api/recordings/info?path=` | duration, size, format and whether the recording can seek |
 | `POST /api/live/display` | show or hide tile grid, detected tiles and target pixels while the view runs |
