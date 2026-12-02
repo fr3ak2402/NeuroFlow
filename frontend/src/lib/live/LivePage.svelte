@@ -11,7 +11,8 @@
   let kind = $state<'camera' | 'recording'>('recording');
   let cameras = $state<Cameras | null>(null);
   let camera = $state('');
-  let recording = $state('');
+  // #/live?recording=data/x.h5 (from the Files page)
+  let recording = $state(new URLSearchParams(location.hash.split('?')[1] ?? '').get('recording') ?? '');
   let loop = $state(true);
   let speed = $state(1);
   let windowMs = $state<number | null>(40);

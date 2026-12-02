@@ -19,6 +19,7 @@ Neuromorphic processing workflows: a user interface for [openNVE](https://github
   - **Check configuration:** validate the configuration files and load the agents' models.
   - Each form shows the equivalent `opennve` command. Jobs run in their own process (cancel stops them) and are kept in `.neuroflow/jobs/` of the project.
 - **Networks:** the layers of a model as a graph (Keras, also subclassed models such as `UNet` with their skip connections; TensorFlow Lite with int8 quantization; weight files): configuration, inputs and outputs of each layer, weights and biases with statistics, histogram, bars and filter heatmaps (needs openNVE with `inspect_network`).
+- **Files:** the files of the project folder (recordings, configuration, models, outputs): browse, search, upload files and folders (drag and drop, streamed, with progress), download, rename, move, delete into a trash with restore; preview of recordings (length, sensor), CSV tables, JSON, text, images, with links to the live view, Networks and Config.
 - **Project:** the configuration files and the recordings of the project folder.
 - **Help** (bottom left): a guide to every page, field and tool, with search (`Ctrl+K`). The **?** next to each page title opens its part. The guide is [`docs/guide/`](docs/guide/01-getting-started.md) of this repository, built into the app.
 - **Settings** (gear at the bottom left): light, dark or system theme. Settings belong to the user, not the project. They are stored in `settings.json` in the configuration folder of the user (macOS `~/Library/Application Support/NeuroFlow`, Windows `%APPDATA%\NeuroFlow`, Linux `~/.config/neuroflow`).
@@ -35,6 +36,8 @@ Neuromorphic processing workflows: a user interface for [openNVE](https://github
 ![Help](docs/help.png)
 
 ![Networks](docs/networks.png)
+
+![Files](docs/files.png)
 
 ## Installation
 
@@ -85,6 +88,11 @@ cd frontend && npm run dev         # the user interface with hot reload on http:
 
 | | |
 |---|---|
+| `GET /api/files?path=&search=&hidden=` | the files of a folder (or found by name) and the usual folders |
+| `PUT /api/files/upload?folder=&name=&overwrite=` | upload a file (the request body, streamed to disk; `name` may contain folders) |
+| `GET /api/files/preview`, `GET /api/files/raw?download=` | preview (text, JSON, CSV rows); the file itself |
+| `POST /api/files/folder`, `/rename`, `/move`, `/delete` | new folder, rename, move, delete (into `.neuroflow/trash`) |
+| `GET /api/files/trash`, `POST /api/files/trash/restore`, `/trash/empty` | the trash |
 | `GET /api/networks/agents`, `GET /api/networks/inspect?path=` | the agents and their models; layers, connections and weight statistics of a model |
 | `GET /api/networks/values?path=&layer=&weight=` | the values of a weight (float32 bytes, shape in `X-Shape`) |
 | `GET /api/system` | the computer: processor, cores, RAM, GPUs, NPUs, LiteRT (`?refresh=true` searches again) |
