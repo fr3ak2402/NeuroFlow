@@ -342,3 +342,66 @@ export async function networkValues(path: string, layer: string, weight: number 
   const shape = (response.headers.get('X-Shape') ?? '').split(',').filter(Boolean).map(Number);
   return { values: new Float32Array(await response.arrayBuffer()), shape };
 }
+
+// ------------------------------------------------------------------ files
+
+export interface FileEntry {
+  name: string;
+  path: string;
+  kind: string;
+  link: boolean;
+  size: number | null;
+  modified: string | null;
+  hidden: boolean;
+  items?: number | null;
+}
+
+export interface TrashEntry extends FileEntry {
+  id: string;
+  origin: string;
+  deleted: string | null;
+}
+
+export const filesApi = {
+  list: (path = '', hidden = false, search = '') =>
+    request<{ path: string; entries: FileEntry[]; places: { path: string; title: string }[]; search?: string }>(
+      'GET',
+      `/api/files?path=${encodeURIComponent(path)}&hidden=${hidden}&search=${encodeURIComponent(search)}`,
+    ),
+  preview: (path: string) => request<any>('GET', `/api/files/preview?path=${encodeURIComponent(path)}`),
+  mkdir: (folder: string, name: string) => request<FileEntry>('POST', '/api/files/folder', { folder, name }),
+  rename: (path: string, name: string) => request<FileEntry>('POST', '/api/files/rename', { path, name }),
+  move: (paths: string[], folder: string) => request<FileEntry[]>('POST', '/api/files/move', { paths, folder }),
+  remove: (paths: string[]) => request<{ deleted: string[] }>('POST', '/api/files/delete', { paths }),
+  trash: () => request<TrashEntry[]>('GET', '/api/files/trash'),
+  restore: (ids: string[]) => request<FileEntry[]>('POST', '/api/files/trash/restore', { ids }),
+  empty: (ids: string[] = []) => request<{ removed: number }>('POST', '/api/files/trash/empty', { ids }),
+};
+
+export const rawUrl = (path: string, download = false) =>
+  `/api/files/raw?path=${encodeURIComponent(path)}${download ? '&download=true' : ''}`;
+
+/** Uploads a file (streamed); progress(0..1). abort() stops it. */
+export function uploadFile(file: File, folder: string, name: string, overwrite: boolean, progress: (fraction: number) => void) {
+  const request = new XMLHttpRequest();
+  const done = new Promise<FileEntry>((resolve, reject) => {
+    request.open('PUT', `/api/files/upload?folder=${encodeURIComponent(folder)}&name=${encodeURIComponent(name)}&overwrite=${overwrite}`);
+    request.upload.onprogress = (event) => event.lengthComputable && progress(event.loaded / event.total);
+    request.onload = () => {
+      if (request.status >= 200 && request.status < 300) resolve(JSON.parse(request.responseText));
+      else {
+        let message = request.statusText;
+        try {
+          message = JSON.parse(request.responseText).detail ?? message;
+        } catch {
+          /* not JSON */
+        }
+        reject(Object.assign(new Error(message), { status: request.status }));
+      }
+    };
+    request.onerror = () => reject(new Error('the connection to NeuroFlow was lost'));
+    request.onabort = () => reject(Object.assign(new Error('cancelled'), { status: 0 }));
+    request.send(file);
+  });
+  return { done, abort: () => request.abort() };
+}
