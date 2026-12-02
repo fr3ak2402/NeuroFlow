@@ -1,7 +1,7 @@
 <script lang="ts">
   import HelpLink from '../help/HelpLink.svelte';
   import { onMount } from 'svelte';
-  import { Camera, Circle, CircleStop, FileVideo, FolderOpen, Play, RefreshCw, Radio, SkipBack, Square } from '@lucide/svelte';
+  import { Camera, Circle, CircleAlert, CircleStop, Columns2, FileVideo, FolderOpen, Link2, Play, RefreshCw, Radio, Rows2, SkipBack, Square } from '@lucide/svelte';
   import { api, liveStream, type Cameras, type LiveSettings, type LiveStatus, type ProjectInfo, type RecordingInfo } from '../api';
   import Stat from '../ui/Stat.svelte';
   import Toggle from '../ui/Toggle.svelte';
@@ -11,6 +11,9 @@
   let kind = $state<'camera' | 'recording'>('recording');
   let cameras = $state<Cameras | null>(null);
   let camera = $state('');
+  // a second camera of cameras.json, shown beside the first (for instance connected with the sync cable)
+  let second = $state('');
+  let layout = $state<'row' | 'column'>('row');
   // #/live?recording=data/x.h5 (from the Files page)
   let recording = $state(new URLSearchParams(location.hash.split('?')[1] ?? '').get('recording') ?? '');
   let loop = $state(true);
@@ -65,6 +68,22 @@
     }
     return options;
   });
+
+  // the second camera: only configured ones (their sync role is set in cameras.json)
+  const firstName = $derived(camera.startsWith('name:') ? camera.slice(5) : null);
+  const secondOptions = $derived((cameras?.configured ?? []).filter((c) => c.name !== firstName));
+  const pair = $derived(firstName && second ? [firstName, second] : null);
+  const roleOf = (name: string) => cameras?.configured.find((c) => c.name === name)?.role ?? null;
+  const pairSynced = $derived(
+    pair ? [roleOf(pair[0]), roleOf(pair[1])].sort().join(',') === 'primary,secondary' : false,
+  );
+  $effect(() => {
+    if (second && (second === firstName || !secondOptions.some((c) => c.name === second))) second = '';
+  });
+  const roleText = (role: string | null | undefined) =>
+    role === 'primary' ? 'sync primary (sends the clock)' : role === 'secondary' ? 'sync secondary (takes the clock)' : 'own clock';
+  // the cameras of the running view, with their place in the image
+  const parts = $derived((Array.isArray(header.cameras) ? header.cameras : []) as any[]);
 
   const running = $derived(status?.running ?? false);
   const playingThis = $derived(running && playing === recording && kind === 'recording');
@@ -132,13 +151,15 @@
     let source: LiveSettings['source'];
     if (kind === 'recording') {
       source = { recording, loop, speed, start_s: startPosition };
+    } else if (pair) {
+      source = { cameras: pair };
     } else if (camera.startsWith('name:')) {
       source = { camera: camera.slice(5) };
     } else {
       const [, model, serial] = camera.split(':');
       source = { camera: { model, serial: serial || null } };
     }
-    return { source, window_ms: windowMs || null, frame: frame || null, agent: agent || null, tiles, detections, pixels };
+    return { source, window_ms: windowMs || null, frame: frame || null, agent: agent || null, tiles, detections, pixels, layout };
   }
 
   async function start() {
@@ -156,7 +177,7 @@
   }
 
   // overlays change at once, without restarting the view
-  async function display(change: { tiles?: boolean; detections?: boolean; pixels?: boolean }) {
+  async function display(change: { tiles?: boolean; detections?: boolean; pixels?: boolean; layout?: 'row' | 'column' }) {
     if (!running) return;
     try {
       await api.liveDisplay(change);
@@ -181,6 +202,10 @@
     return name.replace(/[^A-Za-z0-9_.-]+/g, '_').replace(/^_+|_+$/g, '') || 'camera';
   });
   const cameraRunning = $derived(running && kind === 'camera' && !!status?.source?.startsWith('camera'));
+  // the cameras of a running view with several cameras
+  const runningPair = $derived(
+    running && status?.source?.startsWith('cameras ') ? status.source.slice(8).split(' + ') : null,
+  );
 
   async function record() {
     recordBusy = true;
@@ -281,7 +306,7 @@
   <header class="flex items-center gap-4 border-b border-ink-800 px-6 py-4">
     <div>
       <h1 class="flex items-center gap-1.5 text-lg font-semibold tracking-tight">Live view <HelpLink topic="live-view" /></h1>
-      <p class="text-sm text-ink-400">Events of a camera or a recording, as frames with tiles and agent results.</p>
+      <p class="text-sm text-ink-400">Events of a camera, two cameras or a recording, as frames with tiles and agent results.</p>
     </div>
     <div class="ml-auto flex items-center gap-2">
       {#if running}
@@ -289,6 +314,13 @@
           <span class="size-2 animate-pulse rounded-full bg-emerald-400"></span>
           {status?.source}
         </span>
+        {#if parts.length > 1}
+          {#if header.synchronized && header.same_time}
+            <span class="chip border-emerald-500/30 text-emerald-300 light:text-emerald-700" title="the windows of the cameras have the same time"><Link2 class="size-3.5" />synchronized</span>
+          {:else}
+            <span class="chip border-amber-500/30 text-amber-300 light:text-amber-700" title={header.same_time ? 'the windows have the same time stamps, but the clocks are not configured as sync primary and secondary' : 'the clocks of the cameras differ by more than a second'}><CircleAlert class="size-3.5" />own clocks</span>
+          {/if}
+        {/if}
       {:else}
         <span class="chip text-ink-400"><span class="size-2 rounded-full bg-ink-500"></span>stopped</span>
       {/if}
@@ -344,6 +376,40 @@
           {#if cameras?.error}
             <p class="text-xs text-amber-300/90">{cameras.error}</p>
           {/if}
+          <label class="flex flex-col gap-1.5 text-sm text-ink-300">
+            Second camera
+            <select class="field" bind:value={second} disabled={!firstName || !secondOptions.length}>
+              <option value="">{firstName ? (secondOptions.length ? 'None' : 'No other camera in cameras.json') : 'Choose a camera of cameras.json first'}</option>
+              {#each secondOptions as c (c.name)}<option value={c.name}>{c.name} — {c.model}</option>{/each}
+            </select>
+          </label>
+          {#if pair}
+            <div class={['rounded-lg border px-3 py-2 text-xs leading-snug', pairSynced ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-amber-500/30 bg-amber-500/5']}>
+              <div class={['flex items-center gap-1.5 font-medium', pairSynced ? 'text-emerald-400' : 'text-amber-300 light:text-amber-700']}>
+                {#if pairSynced}<Link2 class="size-3.5" />Synchronized clocks{:else}<CircleAlert class="size-3.5" />Not synchronized{/if}
+              </div>
+              {#each pair as name (name)}
+                <div class="mt-1 text-ink-400"><span class="font-mono text-ink-200">{name}</span>: {roleText(roleOf(name))}</div>
+              {/each}
+              {#if !pairSynced}
+                <p class="mt-1.5 text-ink-400">
+                  With the sync cable, set <span class="font-mono">"clock"</span> in cameras.json: <span class="font-mono">internal_with_output_enabled</span> for one camera,
+                  <span class="font-mono">external</span> for the other (<a class="text-accent-400 hover:underline" href="#/help/live-view/two-cameras">how</a>). Without it the images are shown side by side, with their own clocks.
+                </p>
+              {/if}
+            </div>
+            <div class="grid grid-cols-2 gap-1 rounded-lg border border-ink-700 bg-ink-900 p-1 text-xs">
+              {#each [['row', 'Side by side', Columns2], ['column', 'Stacked', Rows2]] as const as [value, title, Icon]}
+                <button
+                  class={['flex items-center justify-center gap-1.5 rounded-md py-1.5 font-medium transition', layout === value ? 'bg-ink-700 text-ink-50 shadow' : 'text-ink-400 hover:text-ink-200']}
+                  onclick={() => {
+                    layout = value;
+                    display({ layout: value });
+                  }}><Icon class="size-3.5" />{title}</button
+                >
+              {/each}
+            </div>
+          {/if}
         {/if}
       </section>
 
@@ -391,7 +457,9 @@
                 <span class="font-mono text-sm font-medium text-rose-200 light:text-rose-700">REC {clockText(recordingNow.seconds)}</span>
                 {#if recordingNow.max_s}<span class="ml-auto text-[11px] text-ink-400">of {clockText(recordingNow.max_s)}</span>{/if}
               </div>
-              <div class="mt-1 truncate font-mono text-[11px] text-ink-300" title={recordingNow.path}>{recordingNow.path}</div>
+              {#each recordingNow.files ?? [recordingNow] as file (file.path)}
+                <div class="mt-1 truncate font-mono text-[11px] text-ink-300" title={file.path}>{file.path}</div>
+              {/each}
               <div class="mt-1 flex gap-3 font-mono text-[11px] text-ink-400">
                 <span>{eventsText(recordingNow.events)}{recordingNow.targets ? ` of ${eventsText(recordingNow.seen)}` : ''} events</span><span>{sizeText(recordingNow.bytes)}</span>
               </div>
@@ -407,11 +475,14 @@
           {:else}
             <input
               class="field w-full font-mono text-xs"
-              placeholder={`data/recordings/${recordStem}_<date>_<time>${recordTargets ? '_targets' : ''}.h5`}
+              placeholder={runningPair
+                ? `data/recordings/<camera>_<date>_<time>${recordTargets ? '_targets' : ''}.h5`
+                : `data/recordings/${recordStem}_<date>_<time>${recordTargets ? '_targets' : ''}.h5`}
               bind:value={recordName}
               disabled={!cameraRunning}
-              title="file name or path in the project (empty: the name shown)"
+              title={runningPair ? 'one file per camera: <name>_<camera>.h5 (empty: the names shown)' : 'file name or path in the project (empty: the name shown)'}
             />
+            {#if runningPair}<p class="-mt-1 text-[11px] text-ink-500">One file per camera: {runningPair.join(', ')}.</p>{/if}
             <div class="grid grid-cols-2 gap-1 rounded-lg border border-ink-700 bg-ink-900 p-1 text-xs">
               <button
                 class={['rounded-md px-2 py-1.5 font-medium transition', !recordTargets ? 'bg-ink-700 text-ink-50 shadow' : 'text-ink-400 hover:text-ink-200']}
@@ -454,14 +525,23 @@
               <div class={lastRecording.error ? 'text-rose-400' : lastRecording.writing ? 'text-ink-300' : 'text-emerald-400'}>
                 {lastRecording.error ? `Failed: ${lastRecording.error}` : lastRecording.writing ? 'Writing the rest…' : 'Saved'}
               </div>
-              <div class="mt-0.5 truncate font-mono text-[11px] text-ink-200" title={lastRecording.path}>{lastRecording.path}</div>
+              {#each lastRecording.files ?? [lastRecording] as file (file.path)}
+                <div class="mt-0.5 flex items-center gap-2">
+                  <span class="min-w-0 flex-1 truncate font-mono text-[11px] text-ink-200" title={file.path}>{file.path}</span>
+                  {#if lastRecording.files && !lastRecording.writing && !file.error}
+                    <button class="flex shrink-0 items-center gap-1 text-[11px] text-accent-400 hover:underline" title={`Play ${(file as any).camera ?? file.path}`} onclick={() => playRecording(file.path)}><Play class="size-3" />Play</button>
+                  {/if}
+                </div>
+              {/each}
               <div class="mt-0.5 font-mono text-[11px] text-ink-500">
                 {clockText(lastRecording.seconds)} · {eventsText(lastRecording.events)}{lastRecording.targets ? ` of ${eventsText(lastRecording.seen)}` : ''} events · {sizeText(lastRecording.bytes)}
               </div>
               {#if lastRecording.targets}<div class="mt-0.5 text-[11px] text-ink-500">only target pixels of “{lastRecording.targets}”</div>{/if}
               {#if !lastRecording.writing && !lastRecording.error}
                 <div class="mt-1.5 flex gap-3">
-                  <button class="flex items-center gap-1 text-accent-400 hover:underline" onclick={() => playRecording(lastRecording!.path)}><Play class="size-3" />Play</button>
+                  {#if !lastRecording.files}
+                    <button class="flex items-center gap-1 text-accent-400 hover:underline" onclick={() => playRecording(lastRecording!.path)}><Play class="size-3" />Play</button>
+                  {/if}
                   <a class="flex items-center gap-1 text-accent-400 hover:underline" href={`#/files?path=${encodeURIComponent(lastRecording.path.split('/').slice(0, -1).join('/'))}`}><FolderOpen class="size-3" />Files</a>
                 </div>
               {/if}
@@ -508,6 +588,7 @@
           </div>
         {/if}
         <div bind:this={viewport} class="relative flex min-h-0 min-w-0 flex-1 items-center justify-center">
+        <div class="relative" style:width={`${displaySize.width}px`} style:height={`${displaySize.height}px`}>
         <canvas
           bind:this={canvas}
           class={[
@@ -519,6 +600,20 @@
           style:width={`${displaySize.width}px`}
           style:height={`${displaySize.height}px`}
         ></canvas>
+        {#if parts.length > 1 && lastImage && header.width}
+          {#each parts as part (part.name)}
+            <div
+              class="pointer-events-none absolute flex items-center gap-1.5 rounded-md bg-black/60 px-2 py-0.5 font-mono text-[11px] text-white backdrop-blur"
+              style:left={`calc(${(part.x / header.width) * 100}% + 8px)`}
+              style:top={`calc(${(part.y / header.height) * 100}% + 8px)`}
+            >
+              {part.name}
+              {#if part.role}<span class="text-white/60">{part.role}</span>{/if}
+              <span class="text-white/60">{part.empty ? 'no events' : `${eventsText(part.events)} ev`}</span>
+            </div>
+          {/each}
+        {/if}
+        </div>
         </div>
         {#if !lastImage}
           <div class="absolute flex flex-col items-center gap-3 text-ink-500">
