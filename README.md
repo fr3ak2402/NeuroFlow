@@ -18,6 +18,7 @@ Neuromorphic processing workflows: a user interface for [openNVE](https://github
   - **Workflow benchmark:** a workflow once per device setting (`cpu`, `gpu`, `gpu+cpu`, `npu`, `npu+cpu`): time, tiles per second, same events as the CPU, tiles per device, the fastest setting; frames and the model alone (`opennve benchmark-workflow`, needs openNVE 1.3).
   - **Check configuration:** validate the configuration files and load the agents' models.
   - Each form shows the equivalent `opennve` command. Jobs run in their own process (cancel stops them) and are kept in `.neuroflow/jobs/` of the project.
+- **Networks:** the layers of a model as a graph (Keras, also subclassed models such as `UNet` with their skip connections; TensorFlow Lite with int8 quantization; weight files): configuration, inputs and outputs of each layer, weights and biases with statistics, histogram, bars and filter heatmaps (needs openNVE with `inspect_network`).
 - **Project:** the configuration files and the recordings of the project folder.
 - **Help** (bottom left): a guide to every page, field and tool, with search (`Ctrl+K`). The **?** next to each page title opens its part. The guide is [`docs/guide/`](docs/guide/01-getting-started.md) of this repository, built into the app.
 - **Settings** (gear at the bottom left): light, dark or system theme. Settings belong to the user, not the project. They are stored in `settings.json` in the configuration folder of the user (macOS `~/Library/Application Support/NeuroFlow`, Windows `%APPDATA%\NeuroFlow`, Linux `~/.config/neuroflow`).
@@ -32,6 +33,8 @@ Neuromorphic processing workflows: a user interface for [openNVE](https://github
 ![Models: quantization with QAT](docs/models.png)
 
 ![Help](docs/help.png)
+
+![Networks](docs/networks.png)
 
 ## Installation
 
@@ -82,6 +85,8 @@ cd frontend && npm run dev         # the user interface with hot reload on http:
 
 | | |
 |---|---|
+| `GET /api/networks/agents`, `GET /api/networks/inspect?path=` | the agents and their models; layers, connections and weight statistics of a model |
+| `GET /api/networks/values?path=&layer=&weight=` | the values of a weight (float32 bytes, shape in `X-Shape`) |
 | `GET /api/system` | the computer: processor, cores, RAM, GPUs, NPUs, LiteRT (`?refresh=true` searches again) |
 | `GET /api/project` | names of the cameras, frame configurations, agents and workflows; recordings |
 | `GET /api/cameras` | connected and configured cameras |
