@@ -10,6 +10,7 @@
     workflows = [],
     frames,
     recordings,
+    tables = [],
     models,
   }: {
     field: ToolField;
@@ -18,6 +19,7 @@
     workflows?: string[];
     frames: string[];
     recordings: { path: string; size: number }[];
+    tables?: { path: string; size: number }[];
     models: ModelFile[];
   } = $props();
 
@@ -76,6 +78,21 @@
       <select {id} class="field" bind:value>
         <option value="">{field.placeholder ?? '—'}</option>
         {#each recordings as r (r.path)}<option value={r.path}>{r.path}</option>{/each}
+      </select>
+    {:else if field.type === 'predictions'}
+      {@const h5 = recordings.filter((r) => !r.path.toLowerCase().endsWith('.raw'))}
+      <select {id} class="field" bind:value>
+        <option value="" disabled>{tables.length || h5.length ? 'Choose a file' : 'No .csv files in the project folder'}</option>
+        {#if tables.length}
+          <optgroup label="CSV">
+            {#each tables as r (r.path)}<option value={r.path}>{r.path}</option>{/each}
+          </optgroup>
+        {/if}
+        {#if h5.length}
+          <optgroup label="HDF5">
+            {#each h5 as r (r.path)}<option value={r.path}>{r.path}</option>{/each}
+          </optgroup>
+        {/if}
       </select>
     {:else if field.type === 'recordings'}
       <div class="overflow-hidden rounded-lg border border-ink-700 bg-ink-900">

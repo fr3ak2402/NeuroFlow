@@ -199,6 +199,74 @@ def workflow_benchmark(request: dict) -> int:
     return 0
 
 
+def _shrink(values, size: int = 256):
+    """A pixel map summed into blocks, at most size pixels wide (for the browser)."""
+    import numpy as np
+
+    height, width = values.shape
+    factor = max(1, -(-width // size), -(-height // size))
+    rows, cols = -(-height // factor), -(-width // factor)
+    padded = np.zeros((rows * factor, cols * factor), values.dtype)
+    padded[:height, :width] = values
+    return padded.reshape(rows, factor, cols, factor).sum(axis=(1, 3)), factor
+
+
+def _evaluate(opennve, params, numbers, offset, progress):
+    return opennve.evaluate_events(
+        params["predictions"], params["reference"], labels=numbers(params.get("labels")),
+        predicted_labels=numbers(params.get("predicted_labels")), bin_ms=params.get("bin_ms", 1000.0),
+        start_s=params.get("start"), end_s=params.get("end"), time_offset=offset if offset == "auto" else int(offset),
+        any_polarity=bool(params.get("any_polarity")), sort=bool(params.get("sort")), maps=True, progress=progress,
+    )
+
+
+def evaluate(request: dict) -> int:
+    import opennve
+
+    from .tools import PROGRESS_MARK
+
+    if not hasattr(opennve, "evaluate_events"):
+        say(f"error: openNVE {opennve.__version__} has no evaluation (needs openNVE 1.3 with evaluate_events)")
+        return 1
+    params = request["params"]
+    root = pathlib.Path(request["root"])
+
+    def numbers(text):
+        return None if not text else [int(value) for value in str(text).split(",") if value.strip()]
+
+    last = [-1.0]
+
+    def progress(fraction: float) -> None:
+        if fraction - last[0] >= 0.02 or fraction >= 1:
+            last[0] = fraction
+            print(PROGRESS_MARK + json.dumps({"fraction": 0.05 + 0.9 * fraction, "stage": "comparing the events"}), flush=True)
+
+    offset = params.get("time_offset") or "auto"
+    say(f"found events {params['predictions']}, labeled recording {params['reference']}")
+    try:
+        result = _evaluate(opennve, params, numbers, offset, progress)
+    except (ValueError, FileNotFoundError) as error:
+        say(f"error: {error}")
+        return 1
+    say("")
+    say(result.text())
+    if params.get("output"):
+        saved = result.save(root / params["output"])
+        say(f"report saved: {_relative(str(saved), root)}")
+    data = result.to_dict()
+    data["predictions"], data["reference"] = params["predictions"], params["reference"]
+    if params.get("output"):
+        data["saved"] = params["output"]
+    if result.maps is not None:
+        maps = {}
+        for name, values in result.maps.items():
+            small, factor = _shrink(values)
+            maps[name] = small.tolist()
+        data["maps"] = {**maps, "factor": factor}
+    report(data)
+    return 0
+
+
 def check(request: dict) -> int:
     from opennve.cli import main
 
@@ -218,7 +286,7 @@ def check(request: dict) -> int:
 
 
 TOOLS = {"quantize": quantize, "transfer": transfer, "benchmark": benchmark, "check": check,
-         "workflow-benchmark": workflow_benchmark}
+         "workflow-benchmark": workflow_benchmark, "evaluate": evaluate}
 
 
 def main() -> int:

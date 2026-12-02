@@ -151,6 +151,35 @@ TOOLS: list[dict[str, typing.Any]] = [
         ],
     },
     {
+        "id": "evaluate",
+        "title": "Evaluate",
+        "summary": "compare the events a workflow found (CSV) with a labeled recording: false positives, false negatives, precision, recall",
+        "command": "evaluate",
+        "fields": [
+            {"name": "predictions", "label": "Found events", "type": "predictions", "required": True,
+             "help": "CSV (or .h5) a workflow wrote, for instance with label_events and write"},
+            {"name": "reference", "label": "Labeled recording", "type": "recording", "required": True, "labeled": True,
+             "help": "the same recording with the true labels (HDF5, column l): the ground truth"},
+            {"name": "labels", "label": "Target labels", "type": "text", "flag": "--labels", "placeholder": "all labels other than 0",
+             "help": "labels of the recording that are targets, for instance 2 (insect) or 1,2"},
+            {"name": "bin_ms", "label": "Time bins (ms)", "type": "float", "default": 1000.0, "flag": "--bin-ms",
+             "help": "for the course over time"},
+            {"name": "start", "label": "From (s)", "type": "float", "flag": "--start", "placeholder": "the beginning",
+             "help": "only a part of the recording, for instance the part the workflow processed"},
+            {"name": "end", "label": "To (s)", "type": "float", "flag": "--end", "placeholder": "the end"},
+            {"name": "predicted_labels", "label": "Found labels", "type": "text", "flag": "--predicted-labels", "advanced": True,
+             "placeholder": "all other than 0", "help": "labels of the CSV rows that count as found"},
+            {"name": "time_offset", "label": "Time offset (µs)", "type": "text", "default": "auto", "flag": "--time-offset",
+             "advanced": True, "help": "added to the time stamps of the found events; auto also tries the time base from 0"},
+            {"name": "any_polarity", "label": "Match without polarity", "type": "bool", "default": False, "flag": "--any-polarity",
+             "advanced": True},
+            {"name": "sort", "label": "Sort the recording by time", "type": "bool", "default": False, "flag": "--sort",
+             "advanced": True, "help": "for files whose events are not in time order (reads the whole file)"},
+            {"name": "output", "label": "Save report", "type": "text", "flag": "--output", "advanced": True,
+             "placeholder": "output/evaluation.json", "help": "also save the report as JSON"},
+        ],
+    },
+    {
         "id": "check",
         "title": "Check configuration",
         "summary": "validate the configuration files and load the agents' models",
@@ -221,6 +250,17 @@ def clean_params(project: Project, tool_id: str, params: dict) -> dict:
         if kind == "workflow" and project.workflows is None:
             raise ValueError("the project has no workflows.json")
         cleaned[name] = value
+    if tool_id == "evaluate":
+        for key in ("labels", "predicted_labels"):
+            if cleaned.get(key) and not re.fullmatch(r"\s*-?\d+(\s*,\s*-?\d+)*\s*", cleaned[key]):
+                raise ValueError(f"{'Target labels' if key == 'labels' else 'Found labels'}: numbers separated by commas, for instance 2 or 1,2")
+        if cleaned.get("time_offset") not in (None, "auto") and not re.fullmatch(r"-?\d+", str(cleaned["time_offset"])):
+            raise ValueError("Time offset: auto or a number of µs")
+        for key in ("predictions", "reference"):
+            if key in cleaned and not (project.root / cleaned[key]).exists():
+                raise ValueError(f"{cleaned[key]}: not found")
+        if cleaned.get("bin_ms") is not None and cleaned["bin_ms"] <= 0:
+            raise ValueError("Time bins: more than 0 ms")
     if tool_id == "workflow-benchmark" and project.workflows is None:
         raise ValueError("the project has no workflows.json")
     if tool_id in ("quantize",) and project.frames is None:
@@ -267,6 +307,8 @@ def command_line(project: Project, tool_id: str, params: dict) -> list[str]:
         if flag is None:
             argv.append(value)
             continue
+        if tool_id == "evaluate" and name in ("labels", "predicted_labels"):
+            value = ",".join(item.strip() for item in value.split(","))
         if field["type"] == "bool":
             if value:
                 argv.append(flag)
