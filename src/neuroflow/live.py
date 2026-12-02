@@ -102,17 +102,40 @@ class LiveSettings:
         return settings
 
 
+def target_events(window, result) -> np.ndarray:
+    """The events of the window at the target pixels of the agent's result (segmentation), or in
+    its selected tiles (classification), as the label_events step of openNVE finds them."""
+    events = window.polarity_events
+    if result is None or not result.selected or not len(events):
+        return events[:0]
+    width, height = window.width, window.height
+    lookup = np.zeros(width * height, bool)
+    for prediction in result.selected:
+        if prediction.pixels is not None:
+            if len(prediction.pixels):
+                lookup[prediction.pixels["y"].astype(np.int64) * width + prediction.pixels["x"].astype(np.int64)] = True
+        elif prediction.tile is not None:
+            tile = prediction.tile
+            rows = np.arange(tile.y, min(tile.y + tile.height, height))[:, None] * width
+            lookup[(rows + np.arange(tile.x, min(tile.x + tile.width, width))[None, :]).ravel()] = True
+    position = events["y"].astype(np.int64) * width + events["x"].astype(np.int64)
+    return events[lookup[position]]
+
+
 class Recorder:
     """Writes the events of the live view to an HDF5 file (opennve.Hdf5Writer) in its own thread,
     so that writing does not slow down the view. add() takes the windows; stop() writes the rest
     and closes the file."""
 
-    def __init__(self, path: pathlib.Path, relative: str, attrs: dict, max_s: typing.Optional[float] = None):
+    def __init__(self, path: pathlib.Path, relative: str, attrs: dict, max_s: typing.Optional[float] = None,
+                 targets: typing.Optional[str] = None):
         self.path = path
         self.relative = relative
         self.attrs = attrs
         self.max_s = float(max_s) if max_s else None
+        self.targets = targets  # agent name: only the events at its target pixels
         self.events = 0
+        self.seen = 0
         self.first_t: typing.Optional[int] = None
         self.last_t: typing.Optional[int] = None
         self.started = time.time()
@@ -135,14 +158,16 @@ class Recorder:
         """The maximum length is reached."""
         return self.max_s is not None and self.seconds >= self.max_s
 
-    def add(self, window) -> None:
+    def add(self, window, events=None) -> None:
+        """Adds the events of a window (events: only these, for instance target_events)."""
         if self.stopped is not None or self.error:
             return
         if self.first_t is None:
             self.first_t = window.start_t
             self._size = (window.width, window.height)
         self.last_t = window.end_t
-        events = window.polarity_events
+        self.seen += len(window.polarity_events)
+        events = window.polarity_events if events is None else events
         if len(events):
             self.events += len(events)
             self._queue.put(np.array(events, copy=True))
@@ -159,8 +184,7 @@ class Recorder:
                 if self._writer is None:
                     width, height = self._size
                     # lzf: fast enough for millions of events per second (gzip is not)
-                    self._writer = opennve.Hdf5Writer(self.path, width=width, height=height, compression="lzf", mode="w",
-                                                      attrs={key: value for key, value in self.attrs.items() if value is not None})
+                    self._writer = self._open()
                 self._writer.write(events)
                 if time.time() - last_flush > 2:
                     self._writer.flush()
@@ -171,11 +195,23 @@ class Recorder:
             while not self._queue.empty():
                 self._queue.get_nowait()
         finally:
+            if self._writer is None and self.first_t is not None and not self.error:
+                with contextlib.suppress(Exception):  # no events kept: an empty recording, not no file
+                    self._writer = self._open()
             if self._writer is not None:
                 with contextlib.suppress(Exception):
+                    self._writer._group.attrs["events_seen"] = self.seen
                     self._writer._group.attrs["duration_s"] = self.seconds
                     self._writer._group.attrs["first_t"] = self.first_t or 0
                 self._writer.close()
+
+    def _open(self):
+        import opennve
+
+        width, height = self._size
+        # lzf: fast enough for millions of events per second (gzip is not)
+        return opennve.Hdf5Writer(self.path, width=width, height=height, compression="lzf", mode="w",
+                                  attrs={key: value for key, value in self.attrs.items() if value is not None})
 
     def stop(self, timeout: float = 60.0) -> None:
         if self.stopped is None:
@@ -190,7 +226,8 @@ class Recorder:
             size = 0
         return {
             "path": self.relative, "recording": self.stopped is None and not self.error, "writing": self._thread.is_alive(),
-            "seconds": round(self.seconds, 2), "events": self.events, "bytes": size, "max_s": self.max_s,
+            "seconds": round(self.seconds, 2), "events": self.events, "seen": self.seen, "targets": self.targets,
+            "bytes": size, "max_s": self.max_s,
             "backlog": self._queue.qsize(), "error": self.error,
             "started": datetime.datetime.fromtimestamp(self.started).astimezone().isoformat(timespec="seconds"),
         }
@@ -244,8 +281,9 @@ class LiveSession:
 
     # ------------------------------------------------------------------ recording
 
-    def record(self, path: pathlib.Path, relative: str, max_s: typing.Optional[float] = None) -> dict:
-        """Starts writing the events of the camera to an HDF5 file."""
+    def record(self, path: pathlib.Path, relative: str, max_s: typing.Optional[float] = None, targets: bool = False) -> dict:
+        """Starts writing the events of the camera to an HDF5 file (targets: only the events at the
+        target pixels of the agent of the view)."""
         if "camera" not in self.settings.source:
             raise ValueError("only the events of a camera are recorded")
         if not self.running:
@@ -256,7 +294,13 @@ class LiveSession:
         attrs = {"source": "NeuroFlow live view", "camera": camera if isinstance(camera, str) else camera.get("serial") or camera.get("model"),
                  "camera_model": camera.get("model") if isinstance(camera, dict) else None,
                  "recorded": datetime.datetime.now().astimezone().isoformat(timespec="seconds")}
-        self.recorder = Recorder(path, relative, attrs, max_s)
+        agent = None
+        if targets:
+            agent = self.settings.agent
+            if not agent:
+                raise ValueError("only target pixels: choose an agent in the live view first")
+            attrs.update({"events": "only at the target pixels of the agent", "agent": agent})
+        self.recorder = Recorder(path, relative, attrs, max_s, targets=agent)
         return self.recorder.status()
 
     def stop_recording(self) -> typing.Optional[dict]:
@@ -388,11 +432,12 @@ class LiveSession:
                     if delay > 0 and self._stop.wait(delay):
                         return
                 recorder = self.recorder
-                if recorder is not None:
+                if recorder is not None and recorder.targets is None:
                     recorder.add(window)
                     if recorder.full:  # the maximum length: stop and close the file
                         self.stop_recording()
                 began = time.perf_counter()
+                result = None
                 header: dict = {
                     "source": self.label,
                     "t_s": round((window.end_t - first_t) / 1e6, 3),
@@ -417,6 +462,10 @@ class LiveSession:
                         header["agent"] = agent.name
                         header["inference_ms"] = round(result.inference_ms, 2)
                         header.update(render.draw_results(image, [result], self.settings.detections, self.settings.pixels))
+                if recorder is not None and recorder.targets is not None:
+                    recorder.add(window, target_events(window, result) if result is not None else window.polarity_events[:0])
+                    if recorder.full:
+                        self.stop_recording()
                 jpeg = render.encode_jpeg(image)
                 now = time.perf_counter()
                 elapsed = max(now - last, 1e-6)
@@ -462,7 +511,7 @@ class LiveManager:
             self.session.seek(position_s)
         return self.status()
 
-    def record(self, path: typing.Optional[str] = None, max_s: typing.Optional[float] = None) -> dict:
+    def record(self, path: typing.Optional[str] = None, max_s: typing.Optional[float] = None, targets: bool = False) -> dict:
         """Starts writing the camera events to an HDF5 file (path relative to the project; default
         data/recordings/<camera>_<date>_<time>.h5)."""
         from .files import Files
@@ -472,11 +521,13 @@ class LiveManager:
                 raise ValueError("the live view does not run: start the camera first")
             if "camera" not in self.session.settings.source:
                 raise ValueError("only the events of a camera are recorded")
+            if targets and not self.session.settings.agent:
+                raise ValueError("only target pixels: choose an agent in the live view first (Apply settings)")
             if not path:
                 camera = self.session.settings.source["camera"]
                 name = camera if isinstance(camera, str) else (camera.get("serial") or camera.get("model") or "camera")
                 name = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(name)).strip("_") or "camera"
-                path = f"data/recordings/{name}_{datetime.datetime.now():%Y%m%d_%H%M%S}.h5"
+                path = f"data/recordings/{name}_{datetime.datetime.now():%Y%m%d_%H%M%S}{'_targets' if targets else ''}.h5"
             if not path.lower().endswith((".h5", ".hdf5")):
                 path += ".h5"
             files = Files(self.project)
@@ -486,7 +537,7 @@ class LiveManager:
             target.parent.mkdir(parents=True, exist_ok=True)
             if max_s is not None and float(max_s) <= 0:
                 raise ValueError("the maximum length must be positive")
-            self.session.record(target, files.relative(target), max_s)
+            self.session.record(target, files.relative(target), max_s, targets)
         return self.status()
 
     def stop_recording(self) -> dict:
