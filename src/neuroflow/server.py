@@ -14,6 +14,7 @@
     POST /api/live/display              show or hide tile grid, detected tiles, target pixels (while running)
     POST /api/live/seek                 jump to a position of the running recording ({"position_s": ...})
     GET  /api/recordings/info?path=     length, size and resolution of a recording
+    POST /api/live/record               record the camera to an HDF5 file ({"path", "max_s"}); /stop ends it
     GET  /api/live/status               state and statistics
     WS   /api/live/stream               images: 4 bytes header length, JSON header, JPEG
     GET  /api/steps                     step types for the workflow editor
@@ -301,6 +302,20 @@ def create_app(project: Project) -> FastAPI:
             return live.display(changes)
         except ValueError as error:
             raise fail(error)
+
+    @app.post("/api/live/record")
+    def live_record(body: dict = Body(default={})):
+        """{"path": "data/recordings/x.h5" (optional), "max_s": 60 (optional)}: record the camera."""
+        try:
+            return live.record(body.get("path") or None, body.get("max_s"))
+        except FileExistsError as error:
+            raise fail(error, 409)
+        except ValueError as error:
+            raise fail(error)
+
+    @app.post("/api/live/record/stop")
+    def live_record_stop():
+        return live.stop_recording()
 
     @app.post("/api/live/seek")
     def live_seek(body: dict = Body(...)):

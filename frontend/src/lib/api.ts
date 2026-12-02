@@ -60,7 +60,22 @@ export interface RecordingInfo {
   format: string | null;
 }
 
+export interface LiveRecording {
+  path: string;
+  recording: boolean;
+  writing: boolean;
+  seconds: number;
+  events: number;
+  bytes: number;
+  max_s: number | null;
+  backlog: number;
+  error: string | null;
+  started: string;
+}
+
 export interface LiveStatus {
+  recording?: LiveRecording | null;
+  last_recording?: LiveRecording | null;
   running: boolean;
   source: string | null;
   error: string | null;
@@ -157,6 +172,8 @@ export const api = {
   liveStatus: () => request<LiveStatus>('GET', '/api/live/status'),
   liveDisplay: (display: LiveDisplay) => request<LiveStatus>('POST', '/api/live/display', display),
   liveSeek: (position_s: number) => request<LiveStatus>('POST', '/api/live/seek', { position_s }),
+  liveRecord: (path?: string, max_s?: number | null) => request<LiveStatus>('POST', '/api/live/record', { path: path || null, max_s: max_s || null }),
+  liveRecordStop: () => request<LiveStatus>('POST', '/api/live/record/stop'),
   recordingInfo: (path: string) => request<RecordingInfo>('GET', `/api/recordings/info?path=${encodeURIComponent(path)}`),
   steps: () => request<StepType[]>('GET', '/api/steps'),
   workflows: () => request<{ path: string; workflows: WorkflowConfig[]; layout: Layout }>('GET', '/api/workflows'),
