@@ -66,6 +66,8 @@ export interface LiveRecording {
   writing: boolean;
   seconds: number;
   events: number;
+  seen: number;
+  targets: string | null;
   bytes: number;
   max_s: number | null;
   backlog: number;
@@ -172,7 +174,8 @@ export const api = {
   liveStatus: () => request<LiveStatus>('GET', '/api/live/status'),
   liveDisplay: (display: LiveDisplay) => request<LiveStatus>('POST', '/api/live/display', display),
   liveSeek: (position_s: number) => request<LiveStatus>('POST', '/api/live/seek', { position_s }),
-  liveRecord: (path?: string, max_s?: number | null) => request<LiveStatus>('POST', '/api/live/record', { path: path || null, max_s: max_s || null }),
+  liveRecord: (path?: string, max_s?: number | null, only_targets = false) =>
+    request<LiveStatus>('POST', '/api/live/record', { path: path || null, max_s: max_s || null, only_targets }),
   liveRecordStop: () => request<LiveStatus>('POST', '/api/live/record/stop'),
   recordingInfo: (path: string) => request<RecordingInfo>('GET', `/api/recordings/info?path=${encodeURIComponent(path)}`),
   steps: () => request<StepType[]>('GET', '/api/steps'),

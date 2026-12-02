@@ -95,3 +95,62 @@ def test_recordings_are_not_recorded(project):
         answer = client.post("/api/live/record", json={})
         assert answer.status_code == 400 and "camera" in answer.json()["detail"]
         client.post("/api/live/stop")
+
+
+class FakeAgent:
+    """Sees an insect in the left half (segmentation): x < 32 are target pixels."""
+
+    name = "insects"
+
+    def predict(self, frame):
+        import types
+
+        xs, ys = np.meshgrid(np.arange(32), np.arange(32))
+        pixels = np.zeros(xs.size, [("x", "<u2"), ("y", "<u2"), ("class_id", "<u2")])
+        pixels["x"], pixels["y"], pixels["class_id"] = xs.ravel(), ys.ravel(), 1
+        prediction = types.SimpleNamespace(pixels=pixels, tile=None, class_id=1, pixel_count=len(pixels), selected=True, label="insect")
+        return types.SimpleNamespace(selected=[prediction], predictions=[prediction], inference_ms=0.1)
+
+    def close(self):
+        pass
+
+
+def test_target_events():
+    import types
+
+    events = np.zeros(4, DTYPE)
+    events["x"], events["y"] = [1, 40, 5, 63], [0, 3, 31, 31]
+    window = opennve.EventWindow(camera="fake", start_t=0, end_t=10, width=64, height=32, polarity_events=events)
+    result = FakeAgent().predict(None)
+    assert list(live.target_events(window, result)["x"]) == [1, 5]
+    # classification: the events in the selected tiles
+    tile = types.SimpleNamespace(x=32, y=0, width=32, height=16)
+    tiles = types.SimpleNamespace(selected=[types.SimpleNamespace(pixels=None, tile=tile)])
+    assert list(live.target_events(window, tiles)["x"]) == [40]
+    assert len(live.target_events(window, types.SimpleNamespace(selected=[]))) == 0
+
+
+def test_record_only_target_pixels(project, monkeypatch):
+    monkeypatch.setattr(live.LiveSession, "_open", lambda self: FakeCamera())
+    frame = opennve.FrameConfig.from_dict({"name": "binary", "mode": "binary"})
+    monkeypatch.setattr(live.LiveSession, "_prepare", lambda self: (frame, FakeAgent() if self.settings.agent else None))
+    with TestClient(create_app(Project.open(project))) as client:
+        client.post("/api/live/start", json={"source": {"camera": "fake"}})
+        assert _wait(lambda: client.get("/api/live/status").json()["statistics"].get("frames", 0) > 2, timeout=90)
+        # without an agent: refused
+        answer = client.post("/api/live/record", json={"only_targets": True})
+        assert answer.status_code == 400 and "agent" in answer.json()["detail"]
+        started = client.post("/api/live/start", json={"source": {"camera": "fake"}, "agent": "insects"})
+        assert started.status_code == 200, started.text
+        assert _wait(lambda: client.get("/api/live/status").json()["statistics"].get("frames", 0) > 2, timeout=30), \
+            client.get("/api/live/status").json()["error"]
+        status = client.post("/api/live/record", json={"only_targets": True, "max_s": 0.3}).json()["recording"]
+        assert status["targets"] == "insects" and status["path"].endswith("_targets.h5")
+        assert _wait(lambda: client.get("/api/live/status").json()["recording"] is None)
+        last = client.get("/api/live/status").json()["last_recording"]
+        assert _wait(lambda: not client.get("/api/live/status").json()["last_recording"]["writing"])
+        data = opennve.read_hdf5(project / last["path"])
+        # only the left half, about half of the events
+        assert len(data) == last["events"] > 0 and int(data["x"].max()) < 32
+        assert 0.35 < last["events"] / last["seen"] < 0.65
+        client.post("/api/live/stop")
