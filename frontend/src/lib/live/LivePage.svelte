@@ -1,7 +1,7 @@
 <script lang="ts">
   import HelpLink from '../help/HelpLink.svelte';
   import { onMount } from 'svelte';
-  import { Camera, CircleStop, FileVideo, Play, RefreshCw, Radio, SkipBack } from '@lucide/svelte';
+  import { Camera, Circle, CircleStop, FileVideo, FolderOpen, Play, RefreshCw, Radio, SkipBack, Square } from '@lucide/svelte';
   import { api, liveStream, type Cameras, type LiveSettings, type LiveStatus, type ProjectInfo, type RecordingInfo } from '../api';
   import Stat from '../ui/Stat.svelte';
   import Toggle from '../ui/Toggle.svelte';
@@ -165,6 +165,59 @@
     }
   }
 
+  // recording the camera to an HDF5 file
+  let recordName = $state('');
+  let recordMax = $state<number | null>(null);
+  let recordBusy = $state(false);
+  const recordingNow = $derived(status?.recording ?? null);
+  const lastRecording = $derived(status?.last_recording ?? null);
+  // the default file name as the server makes it: the camera name, or its serial number
+  const recordStem = $derived.by(() => {
+    const [type, ...rest] = String(camera || '').split(':');
+    const name = type === 'name' ? rest.join(':') : rest[1] || rest[0] || 'camera';
+    return name.replace(/[^A-Za-z0-9_.-]+/g, '_').replace(/^_+|_+$/g, '') || 'camera';
+  });
+  const cameraRunning = $derived(running && kind === 'camera' && !!status?.source?.startsWith('camera'));
+
+  async function record() {
+    recordBusy = true;
+    message = null;
+    try {
+      let path = recordName.trim();
+      if (path && !path.includes('/')) path = `data/recordings/${path}`;
+      status = await api.liveRecord(path || undefined, recordMax);
+      recordName = '';
+    } catch (error) {
+      message = (error as Error).message;
+    } finally {
+      recordBusy = false;
+    }
+  }
+
+  async function stopRecording() {
+    recordBusy = true;
+    try {
+      status = await api.liveRecordStop();
+    } catch (error) {
+      message = (error as Error).message;
+    } finally {
+      recordBusy = false;
+    }
+  }
+
+  function playRecording(path: string) {
+    kind = 'recording';
+    recording = path;
+  }
+
+  const clockText = (seconds: number) => {
+    const m = Math.floor(seconds / 60);
+    const s = seconds - m * 60;
+    return `${String(m).padStart(2, '0')}:${s.toFixed(1).padStart(4, '0')}`;
+  };
+  const sizeText = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(2)} GB` : `${(bytes / 1e6).toFixed(1)} MB`);
+  const eventsText = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)} M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)} k` : String(n));
+
   async function stop() {
     busy = true;
     try {
@@ -325,6 +378,71 @@
         </div>
       </section>
 
+      {#if kind === 'camera'}
+        <section class="flex flex-col gap-2.5">
+          <div class="label flex items-center gap-1.5">Record</div>
+          {#if recordingNow}
+            <div class="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2.5">
+              <div class="flex items-center gap-2">
+                <span class="relative flex size-2.5"><span class="absolute inline-flex size-full animate-ping rounded-full bg-rose-500 opacity-60"></span><span class="relative inline-flex size-2.5 rounded-full bg-rose-500"></span></span>
+                <span class="font-mono text-sm font-medium text-rose-200 light:text-rose-700">REC {clockText(recordingNow.seconds)}</span>
+                {#if recordingNow.max_s}<span class="ml-auto text-[11px] text-ink-400">of {clockText(recordingNow.max_s)}</span>{/if}
+              </div>
+              <div class="mt-1 truncate font-mono text-[11px] text-ink-300" title={recordingNow.path}>{recordingNow.path}</div>
+              <div class="mt-1 flex gap-3 font-mono text-[11px] text-ink-400">
+                <span>{eventsText(recordingNow.events)} events</span><span>{sizeText(recordingNow.bytes)}</span>
+              </div>
+              {#if recordingNow.backlog > 20}
+                <div class="mt-1 text-[11px] text-amber-300 light:text-amber-700">writing is behind ({recordingNow.backlog} windows waiting)</div>
+              {/if}
+              {#if recordingNow.max_s}
+                <div class="mt-2 h-1 overflow-hidden rounded-full bg-ink-800"><div class="h-full bg-rose-500" style={`width:${Math.min(100, (recordingNow.seconds / recordingNow.max_s) * 100)}%`}></div></div>
+              {/if}
+            </div>
+            <button class="btn-danger w-full" disabled={recordBusy} onclick={stopRecording}><Square class="size-3.5 fill-current" />Stop recording</button>
+          {:else}
+            <input
+              class="field w-full font-mono text-xs"
+              placeholder={`data/recordings/${recordStem}_<date>_<time>.h5`}
+              bind:value={recordName}
+              disabled={!cameraRunning}
+              title="file name or path in the project (empty: the name shown)"
+            />
+            <div class="flex items-center gap-2">
+              <label class="flex items-center gap-2 text-xs text-ink-400">
+                Stop after
+                <input class="field w-20 py-1 font-mono text-xs" type="number" min="1" step="1" placeholder="–" bind:value={recordMax} disabled={!cameraRunning} />
+                s
+              </label>
+              <button
+                class="btn-ghost ml-auto border-rose-500/40 text-rose-300 hover:bg-rose-500/10 light:text-rose-700"
+                disabled={!cameraRunning || recordBusy}
+                title={cameraRunning ? 'Write the events of the camera to an HDF5 file' : 'Start the camera first'}
+                onclick={record}
+              >
+                <Circle class="size-3.5 fill-rose-500 text-rose-500" />Record
+              </button>
+            </div>
+            {#if !cameraRunning}<p class="text-[11px] text-ink-500">Start the camera to record its events to an .h5 file.</p>{/if}
+          {/if}
+          {#if lastRecording && !recordingNow}
+            <div class="rounded-lg border border-ink-800 bg-ink-900/50 px-3 py-2 text-xs">
+              <div class={lastRecording.error ? 'text-rose-400' : lastRecording.writing ? 'text-ink-300' : 'text-emerald-400'}>
+                {lastRecording.error ? `Failed: ${lastRecording.error}` : lastRecording.writing ? 'Writing the rest…' : 'Saved'}
+              </div>
+              <div class="mt-0.5 truncate font-mono text-[11px] text-ink-200" title={lastRecording.path}>{lastRecording.path}</div>
+              <div class="mt-0.5 font-mono text-[11px] text-ink-500">{clockText(lastRecording.seconds)} · {eventsText(lastRecording.events)} events · {sizeText(lastRecording.bytes)}</div>
+              {#if !lastRecording.writing && !lastRecording.error}
+                <div class="mt-1.5 flex gap-3">
+                  <button class="flex items-center gap-1 text-accent-400 hover:underline" onclick={() => playRecording(lastRecording!.path)}><Play class="size-3" />Play</button>
+                  <a class="flex items-center gap-1 text-accent-400 hover:underline" href={`#/files?path=${encodeURIComponent(lastRecording.path.split('/').slice(0, -1).join('/'))}`}><FolderOpen class="size-3" />Files</a>
+                </div>
+              {/if}
+            </div>
+          {/if}
+        </section>
+      {/if}
+
       <div class="mt-auto flex flex-col gap-3">
         {#if message || status?.error}
           <div class="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">
@@ -357,6 +475,11 @@
           class="pointer-events-none absolute inset-0 opacity-40"
           style="background-image: radial-gradient(var(--color-ink-800) 1px, transparent 1px); background-size: 20px 20px"
         ></div>
+        {#if recordingNow}
+          <div class="absolute top-4 left-4 z-10 flex items-center gap-2 rounded-full bg-black/60 px-3 py-1 font-mono text-xs text-white backdrop-blur">
+            <span class="size-2 animate-pulse rounded-full bg-rose-500"></span>REC {clockText(recordingNow.seconds)}
+          </div>
+        {/if}
         <div bind:this={viewport} class="relative flex min-h-0 min-w-0 flex-1 items-center justify-center">
         <canvas
           bind:this={canvas}
