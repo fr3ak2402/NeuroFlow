@@ -11,13 +11,20 @@ JSON (statistics), then the JPEG image.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
+import datetime
 import json
+import pathlib
+import queue
+import re
 import struct
 import threading
 import time
 import traceback
 import typing
+
+import numpy as np
 
 from . import render
 from .project import Project
@@ -95,6 +102,100 @@ class LiveSettings:
         return settings
 
 
+class Recorder:
+    """Writes the events of the live view to an HDF5 file (opennve.Hdf5Writer) in its own thread,
+    so that writing does not slow down the view. add() takes the windows; stop() writes the rest
+    and closes the file."""
+
+    def __init__(self, path: pathlib.Path, relative: str, attrs: dict, max_s: typing.Optional[float] = None):
+        self.path = path
+        self.relative = relative
+        self.attrs = attrs
+        self.max_s = float(max_s) if max_s else None
+        self.events = 0
+        self.first_t: typing.Optional[int] = None
+        self.last_t: typing.Optional[int] = None
+        self.started = time.time()
+        self.stopped: typing.Optional[float] = None
+        self.error: typing.Optional[str] = None
+        self._queue: "queue.Queue" = queue.Queue()
+        self._writer = None
+        self._size = (None, None)
+        self._thread = threading.Thread(target=self._write, name="neuroflow-record", daemon=True)
+        self._thread.start()
+
+    @property
+    def seconds(self) -> float:
+        if self.first_t is None or self.last_t is None:
+            return 0.0
+        return (self.last_t - self.first_t) / 1e6
+
+    @property
+    def full(self) -> bool:
+        """The maximum length is reached."""
+        return self.max_s is not None and self.seconds >= self.max_s
+
+    def add(self, window) -> None:
+        if self.stopped is not None or self.error:
+            return
+        if self.first_t is None:
+            self.first_t = window.start_t
+            self._size = (window.width, window.height)
+        self.last_t = window.end_t
+        events = window.polarity_events
+        if len(events):
+            self.events += len(events)
+            self._queue.put(np.array(events, copy=True))
+
+    def _write(self) -> None:
+        import opennve
+
+        try:
+            last_flush = time.time()
+            while True:
+                events = self._queue.get()
+                if events is None:
+                    break
+                if self._writer is None:
+                    width, height = self._size
+                    # lzf: fast enough for millions of events per second (gzip is not)
+                    self._writer = opennve.Hdf5Writer(self.path, width=width, height=height, compression="lzf", mode="w",
+                                                      attrs={key: value for key, value in self.attrs.items() if value is not None})
+                self._writer.write(events)
+                if time.time() - last_flush > 2:
+                    self._writer.flush()
+                    last_flush = time.time()
+        except Exception as error:  # shown in the user interface; the rest is dropped
+            self.error = f"{type(error).__name__}: {error}"
+            traceback.print_exc()
+            while not self._queue.empty():
+                self._queue.get_nowait()
+        finally:
+            if self._writer is not None:
+                with contextlib.suppress(Exception):
+                    self._writer._group.attrs["duration_s"] = self.seconds
+                    self._writer._group.attrs["first_t"] = self.first_t or 0
+                self._writer.close()
+
+    def stop(self, timeout: float = 60.0) -> None:
+        if self.stopped is None:
+            self.stopped = time.time()
+            self._queue.put(None)
+        self._thread.join(timeout)
+
+    def status(self) -> dict:
+        try:
+            size = self.path.stat().st_size
+        except OSError:
+            size = 0
+        return {
+            "path": self.relative, "recording": self.stopped is None and not self.error, "writing": self._thread.is_alive(),
+            "seconds": round(self.seconds, 2), "events": self.events, "bytes": size, "max_s": self.max_s,
+            "backlog": self._queue.qsize(), "error": self.error,
+            "started": datetime.datetime.fromtimestamp(self.started).astimezone().isoformat(timespec="seconds"),
+        }
+
+
 class LiveSession:
     """Reads, renders and publishes until stop()."""
 
@@ -111,6 +212,8 @@ class LiveSession:
         self.duration_s: typing.Optional[float] = None
         self._thread = threading.Thread(target=self._run, name="neuroflow-live", daemon=True)
         self.label = self._label()
+        self.recorder: typing.Optional[Recorder] = None
+        self.last_recording: typing.Optional[dict] = None
 
     def _label(self) -> str:
         source = self.settings.source
@@ -139,8 +242,38 @@ class LiveSession:
             raise ValueError("only recordings have a position")
         self._seek = max(0.0, float(position_s))
 
+    # ------------------------------------------------------------------ recording
+
+    def record(self, path: pathlib.Path, relative: str, max_s: typing.Optional[float] = None) -> dict:
+        """Starts writing the events of the camera to an HDF5 file."""
+        if "camera" not in self.settings.source:
+            raise ValueError("only the events of a camera are recorded")
+        if not self.running:
+            raise ValueError("the live view does not run")
+        if self.recorder is not None:
+            raise ValueError(f"already recording to {self.recorder.relative}")
+        camera = self.settings.source["camera"]
+        attrs = {"source": "NeuroFlow live view", "camera": camera if isinstance(camera, str) else camera.get("serial") or camera.get("model"),
+                 "camera_model": camera.get("model") if isinstance(camera, dict) else None,
+                 "recorded": datetime.datetime.now().astimezone().isoformat(timespec="seconds")}
+        self.recorder = Recorder(path, relative, attrs, max_s)
+        return self.recorder.status()
+
+    def stop_recording(self) -> typing.Optional[dict]:
+        recorder = self.recorder
+        if recorder is None:
+            return self.last_recording
+        # the status shows the recording as the last one at once ("writing" while the rest is written)
+        self.last_recording = {**recorder.status(), "recording": False, "writing": True}
+        self.recorder = None
+        recorder.stop()
+        self.last_recording = {**recorder.status(), "recording": False}
+        return self.last_recording
+
     def status(self) -> dict:
         return {
+            "recording": self.recorder.status() if self.recorder is not None else None,
+            "last_recording": self.last_recording,
             "running": self.running,
             "duration_s": self.duration_s,
             "source": self.label,
@@ -189,6 +322,8 @@ class LiveSession:
             finally:
                 if agent is not None:
                     agent.close()
+                if self.recorder is not None:
+                    self.stop_recording()
             self.finished = True
         except Exception as error:  # shown in the user interface
             self.error = f"{type(error).__name__}: {error}"
@@ -252,6 +387,11 @@ class LiveSession:
                     delay = due - time.perf_counter()
                     if delay > 0 and self._stop.wait(delay):
                         return
+                recorder = self.recorder
+                if recorder is not None:
+                    recorder.add(window)
+                    if recorder.full:  # the maximum length: stop and close the file
+                        self.stop_recording()
                 began = time.perf_counter()
                 header: dict = {
                     "source": self.label,
@@ -322,6 +462,39 @@ class LiveManager:
             self.session.seek(position_s)
         return self.status()
 
+    def record(self, path: typing.Optional[str] = None, max_s: typing.Optional[float] = None) -> dict:
+        """Starts writing the camera events to an HDF5 file (path relative to the project; default
+        data/recordings/<camera>_<date>_<time>.h5)."""
+        from .files import Files
+
+        with self._lock:
+            if self.session is None or not self.session.running:
+                raise ValueError("the live view does not run: start the camera first")
+            if "camera" not in self.session.settings.source:
+                raise ValueError("only the events of a camera are recorded")
+            if not path:
+                camera = self.session.settings.source["camera"]
+                name = camera if isinstance(camera, str) else (camera.get("serial") or camera.get("model") or "camera")
+                name = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(name)).strip("_") or "camera"
+                path = f"data/recordings/{name}_{datetime.datetime.now():%Y%m%d_%H%M%S}.h5"
+            if not path.lower().endswith((".h5", ".hdf5")):
+                path += ".h5"
+            files = Files(self.project)
+            target = files.path(path, must_exist=False)
+            if target.exists():
+                raise FileExistsError(f"{path} exists already")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if max_s is not None and float(max_s) <= 0:
+                raise ValueError("the maximum length must be positive")
+            self.session.record(target, files.relative(target), max_s)
+        return self.status()
+
+    def stop_recording(self) -> dict:
+        with self._lock:
+            if self.session is not None:
+                self.session.stop_recording()
+        return self.status()
+
     DISPLAY = ("tiles", "detections", "pixels")
 
     def display(self, changes: dict) -> dict:
@@ -339,9 +512,10 @@ class LiveManager:
 
     def _stop_session(self) -> None:
         if self.session is not None:
+            self.session.stop_recording()
             self.session.stop()
 
     def status(self) -> dict:
         if self.session is None:
-            return {"running": False, "source": None, "error": None, "statistics": {}}
+            return {"running": False, "source": None, "error": None, "statistics": {}, "recording": None, "last_recording": None}
         return self.session.status()

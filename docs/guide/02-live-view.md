@@ -32,6 +32,24 @@ For `.raw` files NeuroFlow reads the whole file once to know its length ("measur
 
 > The slider needs an openNVE that can seek in recordings. With an older openNVE it is hidden.
 
+## Recording a camera
+
+While a camera runs, **Record** writes its events to an HDF5 file (`.h5`) that openNVE, the live view and workflows can read like any recording.
+
+1. Choose the camera and press **Start**.
+2. Optional: a file name (`bees_morning` becomes `data/recordings/bees_morning.h5`; a name with `/` is a path in the project) and **Stop after** a number of seconds. Without a name the file is `data/recordings/<camera>_<date>_<time>.h5`.
+3. **Record**. While it records, *REC* with the time is shown on the image and on the left with the number of events and the file size.
+4. **Stop recording** (or the time is up, or **Stop** ends the view): the rest is written and the file closed. **Play** opens the recording here, **Files** shows its folder.
+
+What is written:
+
+- the events as the camera configuration delivers them (after its filters), with their camera time stamps, in `/events` (`x`, `y`, `t`, `p`), the sensor size, and attributes such as the camera and the date;
+- compressed with LZF, which is fast enough for millions of events per second; the file is written by its own thread, so the view does not slow down. *writing is behind* appears if the disk cannot keep up.
+
+An existing file is never overwritten. Only cameras are recorded; a recording is a file already.
+
+![Recording a camera](../live-recording.png)
+
 ## The numbers at the bottom
 
 | Value | Meaning |
