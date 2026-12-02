@@ -79,9 +79,9 @@ def test_compose_and_roles():
     assert (image[:20, 64 + live.GAP:] == 200).all() and (image[:, 64:64 + live.GAP] == live.GAP_COLOR).all()
     image, parts = live.compose([a, b], "column")
     assert image.shape == (32 + live.GAP + 20, 64, 3) and parts[1]["y"] == 32 + live.GAP
-    primary = opennve.CameraConfig.from_dict({"name": "left", "model": "SE1-S4", "settings": {"clock": "internal_with_output_enabled"}})
-    secondary = opennve.CameraConfig.from_dict({"name": "right", "model": "SE1-S4", "settings": {"clock": "external"}})
-    plain = opennve.CameraConfig.from_dict({"name": "x", "model": "SE1-S4"})
+    primary = opennve.CameraConfig.from_dict({"name": "left", "model": "EVK4", "settings": {"clock": "internal_with_output_enabled"}})
+    secondary = opennve.CameraConfig.from_dict({"name": "right", "model": "EVK4", "settings": {"clock": "external"}})
+    plain = opennve.CameraConfig.from_dict({"name": "x", "model": "EVK4"})
     assert [live.clock_role(c) for c in (primary, secondary, plain)] == ["primary", "secondary", None]
     with pytest.raises(ValueError, match="list of camera names"):
         live.LiveSettings.from_dict({"source": {"cameras": []}})
