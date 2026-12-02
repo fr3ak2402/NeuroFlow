@@ -11,6 +11,7 @@
     CircleX,
     Copy,
     Gauge,
+    Timer,
     ListChecks,
     LoaderCircle,
     Play,
@@ -26,7 +27,7 @@
 
   let { project, onsaved }: { project: ProjectInfo | null; onsaved?: () => void } = $props();
 
-  const icons: Record<string, typeof Binary> = { quantize: Binary, transfer: ArrowRightLeft, benchmark: Gauge, check: ListChecks };
+  const icons: Record<string, typeof Binary> = { quantize: Binary, transfer: ArrowRightLeft, benchmark: Gauge, 'workflow-benchmark': Timer, check: ListChecks };
   const STORE = 'neuroflow.tools';
 
   let tools = $state<Tool[]>([]);
@@ -49,7 +50,7 @@
 
   const tool = $derived(tools.find((t) => t.id === toolId));
   // the part of the guide for the chosen tool
-  const helpSection = $derived(({ quantize: 'quantize', transfer: 'transfer-weights', benchmark: 'benchmark', check: 'check-configuration' } as Record<string, string>)[toolId] ?? '');
+  const helpSection = $derived(({ quantize: 'quantize', transfer: 'transfer-weights', benchmark: 'benchmark', 'workflow-benchmark': 'workflow-benchmark', check: 'check-configuration' } as Record<string, string>)[toolId] ?? '');
   const params = $derived(values[toolId] ?? {});
   const fields = $derived(tool?.fields.filter((f) => visible(f.show_if, params)) ?? []);
   const basic = $derived(fields.filter((f) => !f.advanced));
@@ -78,6 +79,7 @@
     }
     if (project) {
       if ('agent' in result && !result.agent) result.agent = project.agents[0] ?? '';
+      if ('workflow' in result && !result.workflow) result.workflow = project.workflows[0] ?? '';
     }
     return result;
   }
@@ -105,6 +107,8 @@
     const agents = project?.agents ?? [];
     for (const [id, v] of Object.entries(values)) {
       if ('agent' in v && agents.length && !agents.includes(v.agent)) values[id].agent = agents[0];
+      const workflows = project?.workflows ?? [];
+      if ('workflow' in v && workflows.length && !workflows.includes(v.workflow)) values[id].workflow = workflows[0];
     }
   });
 
@@ -240,7 +244,7 @@
     return today ? date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : date.toLocaleDateString([], { day: 'numeric', month: 'short' });
   };
   const subject = (job: Job) =>
-    String(job.params.agent ?? job.params.source ?? (Array.isArray(job.params.files) ? job.params.files.join(', ') : ''));
+    String(job.params.agent ?? job.params.workflow ?? job.params.source ?? (Array.isArray(job.params.files) ? job.params.files.join(', ') : ''));
   const title = (id: string) => tools.find((t) => t.id === id)?.title ?? id;
 
   onMount(() => {
@@ -315,6 +319,7 @@
                 {field}
                 bind:value={values[toolId][field.name]}
                 agents={project?.agents ?? []}
+                workflows={project?.workflows ?? []}
                 frames={project?.frames ?? []}
                 recordings={project?.recordings ?? []}
                 {models}
@@ -333,6 +338,7 @@
                     {field}
                     bind:value={values[toolId][field.name]}
                     agents={project?.agents ?? []}
+                    workflows={project?.workflows ?? []}
                     frames={project?.frames ?? []}
                     recordings={project?.recordings ?? []}
                     {models}

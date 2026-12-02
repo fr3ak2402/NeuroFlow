@@ -7,6 +7,7 @@
     field,
     value = $bindable(),
     agents,
+    workflows = [],
     frames,
     recordings,
     models,
@@ -14,6 +15,7 @@
     field: ToolField;
     value: any;
     agents: string[];
+    workflows?: string[];
     frames: string[];
     recordings: { path: string; size: number }[];
     models: ModelFile[];
@@ -64,8 +66,8 @@
       {/if}
     </label>
 
-    {#if field.type === 'agent' || field.type === 'frame'}
-      {@const options = field.type === 'agent' ? agents : frames}
+    {#if field.type === 'agent' || field.type === 'frame' || field.type === 'workflow'}
+      {@const options = field.type === 'agent' ? agents : field.type === 'workflow' ? workflows : frames}
       <select {id} class="field" bind:value>
         {#if !field.required}<option value="">{field.placeholder ?? '—'}</option>{/if}
         {#each options as option (option)}<option value={option}>{option}</option>{/each}
@@ -124,12 +126,13 @@
         {#each field.choices ?? [] as option (option)}<option value={option}>{option}</option>{/each}
       </select>
     {:else if field.type === 'choices'}
-      <div class="grid gap-1 rounded-lg border border-ink-700 bg-ink-900 p-1" style={`grid-template-columns: repeat(${(field.choices ?? []).length}, minmax(0, 1fr))`}>
+      <div class="flex flex-wrap gap-1 rounded-lg border border-ink-700 bg-ink-900 p-1">
         {#each field.choices ?? [] as option (option)}
           <button
             type="button"
             class={[
-              'rounded-md px-2 py-1.5 text-sm font-medium transition',
+              'flex-1 rounded-md px-2 py-1.5 text-sm font-medium whitespace-nowrap transition',
+              (field.choices ?? []).length > 3 ? 'basis-[30%]' : '',
               selected.has(option) ? 'bg-ink-700 text-ink-50 shadow' : 'text-ink-400 hover:text-ink-200',
             ]}
             onclick={() => toggle(option)}>{option}</button
