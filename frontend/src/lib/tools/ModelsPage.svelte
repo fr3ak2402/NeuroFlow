@@ -12,6 +12,7 @@
     Copy,
     Gauge,
     Timer,
+    Target,
     ListChecks,
     LoaderCircle,
     Play,
@@ -27,7 +28,7 @@
 
   let { project, onsaved }: { project: ProjectInfo | null; onsaved?: () => void } = $props();
 
-  const icons: Record<string, typeof Binary> = { quantize: Binary, transfer: ArrowRightLeft, benchmark: Gauge, 'workflow-benchmark': Timer, check: ListChecks };
+  const icons: Record<string, typeof Binary> = { quantize: Binary, transfer: ArrowRightLeft, benchmark: Gauge, 'workflow-benchmark': Timer, evaluate: Target, check: ListChecks };
   const STORE = 'neuroflow.tools';
 
   let tools = $state<Tool[]>([]);
@@ -50,7 +51,7 @@
 
   const tool = $derived(tools.find((t) => t.id === toolId));
   // the part of the guide for the chosen tool
-  const helpSection = $derived(({ quantize: 'quantize', transfer: 'transfer-weights', benchmark: 'benchmark', 'workflow-benchmark': 'workflow-benchmark', check: 'check-configuration' } as Record<string, string>)[toolId] ?? '');
+  const helpSection = $derived(({ quantize: 'quantize', transfer: 'transfer-weights', benchmark: 'benchmark', 'workflow-benchmark': 'workflow-benchmark', evaluate: 'evaluate', check: 'check-configuration' } as Record<string, string>)[toolId] ?? '');
   const params = $derived(values[toolId] ?? {});
   const fields = $derived(tool?.fields.filter((f) => visible(f.show_if, params)) ?? []);
   const basic = $derived(fields.filter((f) => !f.advanced));
@@ -278,7 +279,7 @@
   <header class="flex items-center gap-4 border-b border-ink-800 px-6 py-4">
     <div>
       <h1 class="flex items-center gap-1.5 text-lg font-semibold tracking-tight">Models <HelpLink topic="models" section={helpSection} /></h1>
-      <p class="text-sm text-ink-400">Quantize, transfer and benchmark the agents' networks with openNVE.</p>
+      <p class="text-sm text-ink-400">Quantize, transfer, benchmark and evaluate the agents' networks with openNVE.</p>
     </div>
     {#if running}
       <span class="chip ml-auto border-accent-500/40 text-accent-400">
@@ -322,6 +323,7 @@
                 workflows={project?.workflows ?? []}
                 frames={project?.frames ?? []}
                 recordings={project?.recordings ?? []}
+                tables={project?.tables ?? []}
                 {models}
               />
             {/each}
@@ -341,6 +343,7 @@
                     workflows={project?.workflows ?? []}
                     frames={project?.frames ?? []}
                     recordings={project?.recordings ?? []}
+                    tables={project?.tables ?? []}
                     {models}
                   />
                 {/each}

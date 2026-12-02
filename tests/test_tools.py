@@ -31,7 +31,7 @@ def _finished(client, job_id, timeout=60.0):
 
 def test_tool_list_and_command(client):
     ids = [item["id"] for item in client.get("/api/tools").json()]
-    assert ids == ["quantize", "transfer", "benchmark", "workflow-benchmark", "check"]
+    assert ids == ["quantize", "transfer", "benchmark", "workflow-benchmark", "evaluate", "check"]
     answer = client.post("/api/tools/command", json={"tool": "quantize", "params": {
         "agent": "net", "data": ["data/recording.h5"], "qat": True, "epochs": 5, "target_share": 0.6, "stride": 9}}).json()
     assert answer["error"] is None
@@ -147,3 +147,46 @@ def test_system_summary(client):
     data = client.get("/api/system?wait=15").json()
     assert data["ready"] and data.get("error") is None, data
     assert data["rows"][0][0] in ("model", "processor") and "openNVE" in data["headline"]
+
+
+def test_evaluate_job(client, project):
+    import numpy as np
+
+    h5py = pytest.importorskip("h5py")
+    import opennve
+
+    if not hasattr(opennve, "evaluate_events"):
+        pytest.skip("openNVE without evaluate_events")
+    rng = np.random.default_rng(0)
+    count = 4000
+    t = np.sort(rng.integers(1_000_000, 3_000_000, count))
+    x, y = rng.integers(0, 64, count), rng.integers(0, 32, count)
+    p = rng.integers(0, 2, count)
+    labels = np.where(x < 20, 2, 0)
+    (project / "data").mkdir(exist_ok=True)
+    with h5py.File(project / "data" / "labeled.h5", "w") as file:
+        group = file.create_group("events")
+        for name, values in dict(t=t, x=x.astype(np.uint16), y=y.astype(np.uint16), p=p.astype(np.uint8), l=labels.astype(np.int32)).items():
+            group.create_dataset(name, data=values)
+        group.attrs["width"], group.attrs["height"] = 64, 32
+    found = (x < 24) & (rng.random(count) < 0.9)  # some misses, some false positives at x 20..23
+    (project / "output").mkdir(exist_ok=True)
+    rows = ["t,x,y,p,l"] + [f"{a},{b},{c},{d},2" for a, b, c, d in zip(t[found], x[found], y[found], p[found])]
+    (project / "output" / "found.csv").write_text("\n".join(rows) + "\n")
+
+    assert {"path": "output/found.csv", "size": (project / "output" / "found.csv").stat().st_size} in client.get("/api/project").json()["tables"]
+    params = {"predictions": "output/found.csv", "reference": "data/labeled.h5", "labels": "2", "output": "output/evaluation.json"}
+    answer = client.post("/api/tools/command", json={"tool": "evaluate", "params": params}).json()
+    assert answer["command"] == "opennve evaluate output/found.csv data/labeled.h5 --labels 2 --output output/evaluation.json"
+    bad = client.post("/api/tools/command", json={"tool": "evaluate", "params": {**params, "labels": "insect"}}).json()
+    assert "numbers" in bad["error"]
+    data = _finished(client, client.post("/api/jobs", json={"tool": "evaluate", "params": params}).json()["id"])
+    assert data["state"] == "done", data["log"]
+    report = data["report"]
+    positive = labels == 2
+    assert report["tp"] == int((found & positive).sum()) and report["fp"] == int((found & ~positive).sum())
+    assert report["fn"] == int((~found & positive).sum())
+    assert 0.8 < report["recall"] < 1 and report["precision"] < 1
+    assert len(report["maps"]["fp"]) == 32 and len(report["maps"]["fp"][0]) == 64
+    assert json.loads((project / "output" / "evaluation.json").read_text())["tp"] == report["tp"]
+    assert any("precision" in line for line in data["log"])

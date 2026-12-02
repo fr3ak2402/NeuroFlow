@@ -9,6 +9,7 @@ export interface ProjectInfo {
   agents: string[];
   workflows: string[];
   recordings: { path: string; size: number }[];
+  tables?: { path: string; size: number }[];
   errors: Record<string, string>;
 }
 
@@ -271,7 +272,7 @@ export const configApi = {
 export interface ToolField {
   name: string;
   label: string;
-  type: 'agent' | 'workflow' | 'frame' | 'recordings' | 'recording' | 'model' | 'network' | 'text' | 'int' | 'float' | 'bool' | 'choice' | 'choices';
+  type: 'agent' | 'workflow' | 'frame' | 'recordings' | 'recording' | 'predictions' | 'model' | 'network' | 'text' | 'int' | 'float' | 'bool' | 'choice' | 'choices';
   default?: unknown;
   help?: string;
   required?: boolean;

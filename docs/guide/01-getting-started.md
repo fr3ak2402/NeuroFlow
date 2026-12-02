@@ -39,7 +39,7 @@ In PyCharm: open the terminal of the project, run `neuroflow` in the project fol
 | [Live](live-view.md) | Show a camera or a recording with frames, tiles and the results of an agent |
 | [Workflows](workflows.md) | Build openNVE workflows from nodes and run them |
 | [Config](configuration.md) | Agents, frame configurations and cameras in forms |
-| [Models](models.md) | Quantize, transfer weights, benchmark devices, check the configuration |
+| [Models](models.md) | Quantize, transfer weights, benchmark devices, evaluate against labeled recordings, check the configuration |
 | [Project](project-and-settings.md) | Configuration files, recordings and versions of the project |
 | [Settings](project-and-settings.md#settings) | Light or dark theme (gear at the bottom left) |
 

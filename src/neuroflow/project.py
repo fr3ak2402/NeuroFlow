@@ -110,7 +110,7 @@ class Project:
                 return config
         raise ValueError(f"no agent named {name!r} in {self.relative(self.agents)}")
 
-    def recordings(self, depth: int = 4, limit: int = 500) -> list[dict]:
+    def recordings(self, depth: int = 4, limit: int = 500, suffixes=RECORDING_SUFFIXES) -> list[dict]:
         """Recordings in the project folder: [{path (relative), size}], sorted by path."""
         found = []
 
@@ -126,7 +126,7 @@ class Project:
                     continue
                 if entry.is_dir():
                     walk(entry, level + 1)
-                elif entry.suffix.lower() in RECORDING_SUFFIXES:
+                elif entry.suffix.lower() in suffixes:
                     found.append({"path": self.relative(entry), "size": entry.stat().st_size})
                     if len(found) >= limit:
                         return
