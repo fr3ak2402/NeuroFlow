@@ -80,7 +80,7 @@ def test_recording_slider(client):
 
 
 def test_slow_motion_and_jump(client):
-    """At 0.1x a 1 s window takes 10 s; a jump does not wait for it."""
+    """At 0.1x a 200 ms window takes 2 s; a jump does not wait for it."""
     import time
 
     from opennve.recordings.reader import RecordingReader
@@ -88,14 +88,14 @@ def test_slow_motion_and_jump(client):
     if not hasattr(RecordingReader, "seek"):
         pytest.skip("openNVE without seek()")
     client.post("/api/live/start", json={"source": {"recording": "data/recording.h5", "loop": False, "speed": 0.1},
-                                         "window_ms": 1000})
+                                         "window_ms": 200})
     with client.websocket_connect("/api/live/stream") as socket:
         first, _ = _message(socket.receive_bytes())
-        assert first["position_s"] < 0.5
+        assert first["position_s"] < 0.25
         began = time.perf_counter()
         assert client.post("/api/live/seek", json={"position_s": 1.5}).status_code == 200
         header, _ = _message(socket.receive_bytes())
-    assert 1.45 <= header["position_s"] <= 1.6 and time.perf_counter() - began < 3
+    assert 1.35 <= header["position_s"] <= 1.6 and time.perf_counter() - began < 1.5
     client.post("/api/live/stop")
 
 
