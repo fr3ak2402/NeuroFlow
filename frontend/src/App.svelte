@@ -18,7 +18,7 @@
     { id: 'live', title: 'Live view', short: 'Live', icon: Activity },
     { id: 'workflows', title: 'Workflows', short: 'Workflows', icon: Workflow },
     { id: 'config', title: 'Agents, frames and cameras', short: 'Config', icon: SlidersHorizontal },
-    { id: 'models', title: 'Quantize, transfer and benchmark models', short: 'Models', icon: Cpu },
+    { id: 'models', title: 'Quantize, transfer, benchmark and evaluate models', short: 'Models', icon: Cpu },
     { id: 'networks', title: 'Layers, weights and biases of a model', short: 'Networks', icon: Network },
     { id: 'files', title: 'Recordings, configuration, models and outputs: browse and upload', short: 'Files', icon: FolderTree },
     { id: 'project', title: 'Project', short: 'Project', icon: FolderOpen },

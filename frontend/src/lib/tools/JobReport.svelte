@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ChevronDown, CircleAlert, CircleCheck, Cpu, Plus, Radio, Replace } from '@lucide/svelte';
   import { toolsApi, type Job } from '../api';
+  import EvaluationReport from './EvaluationReport.svelte';
 
   let { job, agents, onagents }: { job: Job; agents: string[]; onagents?: () => void } = $props();
 
@@ -461,6 +462,8 @@
     {/if}
     {#if report.path}<div><span class="chip">{report.path}</span></div>{/if}
   </div>
+{:else if job.tool === 'evaluate' && job.report}
+  <EvaluationReport {report} />
 {:else if job.tool === 'check' && job.report}
   <div class={['flex items-center gap-2 text-base font-medium', report.ok ? 'text-emerald-400' : 'text-rose-400']}>
     {#if report.ok}<CircleCheck class="size-5" />All configurations are valid{:else}<CircleAlert class="size-5" />A configuration has an error, see the log{/if}

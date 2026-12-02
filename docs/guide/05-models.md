@@ -93,6 +93,35 @@ Answers *which device setting is the fastest for my workflow on this computer?* 
 
 The outputs of each setting and `benchmark.json` with everything are in `output/benchmark_<date>_<time>/`. Fewer *same events* than 100 % with the GPU is normal with `fp16`: the GPU rounds differently. The same as `opennve benchmark-workflow` in a terminal; needs openNVE 1.3.
 
+## Evaluate
+
+Answers *how good is the model on my data?* — like the evaluation of the old program: the events a workflow found are compared with a **labeled recording**, event by event, and counted as true positives, false positives, false negatives and true negatives.
+
+**Before:** run a workflow over a labeled recording (an `.h5` file with a label column `l`, for instance 2 = insect), with the steps `label_events` and `write` (CSV). The CSV then holds the events the model found.
+
+| Field | What to enter |
+|---|---|
+| **Found events** | the CSV the workflow wrote (or an `.h5` from `write` with `"format": "hdf5"`); with a label column only rows with a label other than 0 count as found |
+| **Labeled recording** | the same recording with the true labels: the ground truth |
+| **Target labels** | labels of the recording that are targets, for instance `2` (insect) or `1,2`; empty: every label other than 0 |
+| **Time bins** | the resolution of the course over time |
+| **From / To** | only a part of the recording, for instance if the workflow processed only the first blocks (`max_blocks`) |
+| *Advanced* | labels of the CSV that count as found, a time offset (automatic: also the time base from 0), matching without polarity, sorting, saving the report as JSON |
+
+![Evaluation report](../evaluation.png)
+
+**The report:**
+
+- **Precision** (found events that are targets), **recall** (target events found), **F1** and **IoU**.
+- **TP / FN / FP / TN:** the counts with their share of the targets and of the other events, the accuracy.
+- **Per label of the recording:** how many events of each label were found — recall for targets, false positives for the others.
+- **Over time:** true positives, false negatives and false positives per time bin; hover a bar for its recall and precision. Here you see *when* the model misses insects.
+- **Where on the sensor:** the pixels of the true positives, false positives and false negatives. A spot in the false positives is, for instance, a hot pixel or a flickering light the model takes for an insect.
+
+![Where on the sensor](../evaluation-maps.png)
+
+Events the workflow left out (filters, `require`, blocks without a detection) count as *not found*. If many found events are not in the recording, the report warns: then the CSV belongs to another recording or has another time base. The same as `opennve evaluate found.csv labeled.h5 --labels 2` in a terminal; needs openNVE 1.3.
+
 ## Check configuration
 
 Validates the configuration files of the project and, with *Load the agent models*, loads every agent's model once. Use it after editing files by hand or moving models.
