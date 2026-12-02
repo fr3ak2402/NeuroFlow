@@ -31,7 +31,7 @@ def _finished(client, job_id, timeout=60.0):
 
 def test_tool_list_and_command(client):
     ids = [item["id"] for item in client.get("/api/tools").json()]
-    assert ids == ["quantize", "transfer", "benchmark", "check"]
+    assert ids == ["quantize", "transfer", "benchmark", "workflow-benchmark", "check"]
     answer = client.post("/api/tools/command", json={"tool": "quantize", "params": {
         "agent": "net", "data": ["data/recording.h5"], "qat": True, "epochs": 5, "target_share": 0.6, "stride": 9}}).json()
     assert answer["error"] is None
@@ -52,6 +52,10 @@ def test_tool_list_and_command(client):
     answer = client.post("/api/tools/command", json={"tool": "transfer", "params": {
         "source": "w.weights.h5", "to": "UNet", "set": "a=1 b=softmax"}}).json()
     assert answer["command"] == "opennve transfer w.weights.h5 --to UNet --set a=1 --set b=softmax"
+    answer = client.post("/api/tools/command", json={"tool": "workflow-benchmark", "params": {
+        "workflow": "insects", "settings": ["cpu", "gpu+cpu"], "quick": True, "recording": "data/recording.h5"}}).json()
+    assert answer["command"] == ("opennve benchmark-workflow config/workflows.json --workflow insects --settings cpu,gpu+cpu "
+                                 "--recording data/recording.h5 --quick"), answer
     assert client.post("/api/jobs", json={"tool": "nothing"}).status_code == 400
 
 
