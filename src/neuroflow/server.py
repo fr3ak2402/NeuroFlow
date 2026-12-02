@@ -1,6 +1,9 @@
 """The NeuroFlow server: a REST API and WebSocket for the user interface, and the built frontend.
 
     GET  /api/info                      versions and the project
+    GET  /api/files?path=               the files of a folder of the project (search=, hidden=)
+    PUT  /api/files/upload?folder=&name= upload a file (the body), streamed to disk
+    POST /api/files/delete              move to .neuroflow/trash (restore, empty)
     GET  /api/networks/inspect?path=     layers, connections and weight statistics of a model
     GET  /api/networks/values?path=&layer=&weight=   the values of a weight (float32)
     GET  /api/system                    the computer: processor, cores, RAM, GPUs, NPUs (?refresh=true)
@@ -36,15 +39,16 @@ import asyncio
 import contextlib
 import dataclasses
 import pathlib
+import os
 import platform
 import threading
 import typing
 
-from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import Body, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import __version__, configs, networks as network_views, settings as user_settings, system as system_info, tools, workflows
+from . import __version__, configs, files as project_files, networks as network_views, settings as user_settings, system as system_info, tools, workflows
 from .live import LiveManager
 from .project import Project
 
@@ -64,6 +68,7 @@ def create_app(project: Project) -> FastAPI:
     jobs = tools.JobManager(project)
     machine = system_info.SystemInfo().start()
     networks = network_views.Networks(project)
+    files = project_files.Files(project)
     workflows.PREVIEW_HUB = live.hub
 
     @contextlib.asynccontextmanager
@@ -95,6 +100,115 @@ def create_app(project: Project) -> FastAPI:
             "platform": platform.platform(terse=True),
             "project": project.summary(),
         }
+
+    # ------------------------------------------------------------------ files
+
+    def file_error(error: Exception) -> HTTPException:
+        if isinstance(error, FileNotFoundError):
+            return fail(error, 404)
+        if isinstance(error, FileExistsError):
+            return fail(error, 409)
+        return fail(error)
+
+    @app.get("/api/files")
+    def file_list(path: str = "", hidden: bool = False, search: str = ""):
+        try:
+            if search.strip():
+                return {"path": path, "entries": files.search(search), "places": files.places(), "search": search}
+            return files.list(path, hidden)
+        except Exception as error:
+            raise file_error(error)
+
+    @app.get("/api/files/preview")
+    def file_preview(path: str):
+        try:
+            return files.preview(path)
+        except Exception as error:
+            raise file_error(error)
+
+    @app.get("/api/files/raw")
+    def file_raw(path: str, download: bool = False):
+        """The file itself (inline for the preview, or as a download)."""
+        try:
+            file = files.path(path)
+        except Exception as error:
+            raise file_error(error)
+        if not file.is_file():
+            raise fail(ValueError(f"not a file: {path}"))
+        return FileResponse(file, filename=file.name if download else None,
+                            content_disposition_type="attachment" if download else "inline")
+
+    @app.put("/api/files/upload")
+    async def file_upload(request: Request, folder: str = "", name: str = "", overwrite: bool = False):
+        """The body is the file (streamed to disk); name may contain folders (a/b.h5)."""
+        try:
+            destination, temporary = files.upload_target(folder, name, overwrite)
+        except Exception as error:
+            raise file_error(error)
+        written = 0
+        try:
+            with open(temporary, "wb") as handle:
+                async for chunk in request.stream():
+                    handle.write(chunk)
+                    written += len(chunk)
+            expected = request.headers.get("content-length")
+            if expected is not None and int(expected) != written:
+                raise ValueError(f"upload incomplete: {written} of {expected} bytes")
+            os.replace(temporary, destination)
+        except BaseException as error:
+            with contextlib.suppress(OSError):
+                temporary.unlink()
+            if isinstance(error, Exception):
+                raise fail(error)
+            raise
+        return files.entry(destination)
+
+    @app.post("/api/files/folder")
+    def file_mkdir(body: dict = Body(...)):
+        try:
+            return files.mkdir(str(body.get("folder") or ""), str(body.get("name") or ""))
+        except Exception as error:
+            raise file_error(error)
+
+    @app.post("/api/files/rename")
+    def file_rename(body: dict = Body(...)):
+        try:
+            return files.rename(str(body.get("path") or ""), str(body.get("name") or ""))
+        except Exception as error:
+            raise file_error(error)
+
+    @app.post("/api/files/move")
+    def file_move(body: dict = Body(...)):
+        try:
+            return files.move([str(p) for p in body.get("paths") or []], str(body.get("folder") or ""))
+        except Exception as error:
+            raise file_error(error)
+
+    @app.post("/api/files/delete")
+    def file_delete(body: dict = Body(...)):
+        """Moves to .neuroflow/trash (restore with /api/files/trash/restore)."""
+        try:
+            return {"deleted": files.trash([str(p) for p in body.get("paths") or []])}
+        except Exception as error:
+            raise file_error(error)
+
+    @app.get("/api/files/trash")
+    def file_trash():
+        return files.trash_list()
+
+    @app.post("/api/files/trash/restore")
+    def file_restore(body: dict = Body(...)):
+        try:
+            return files.restore([str(i) for i in body.get("ids") or []])
+        except Exception as error:
+            raise file_error(error)
+
+    @app.post("/api/files/trash/empty")
+    def file_empty(body: dict = Body(default={})):
+        try:
+            return {"removed": files.empty_trash([str(i) for i in body.get("ids") or []] or None)}
+        except Exception as error:
+            raise file_error(error)
 
     # ------------------------------------------------------------------ networks
 
