@@ -657,11 +657,19 @@ class LiveSession:
                     first_t = window.start_t
                     wall_start = time.perf_counter()
                 if source_kind == "recording":
-                    # recordings in real time (or speed times faster)
-                    due = wall_start + (window.end_t - first_t) / 1e6 / speed
-                    delay = due - time.perf_counter()
-                    if delay > 0 and self._stop.wait(delay):
-                        return
+                    # recordings in real time (or speed times faster / slower): a window is shown
+                    # when its time has come (its start, so that the first window after a start or
+                    # a jump appears at once); waited in slices, so that a jump does not wait
+                    due = wall_start + (window.start_t - first_t) / 1e6 / speed
+                    while (delay := due - time.perf_counter()) > 0 and self._seek is None:
+                        if self._stop.wait(min(delay, 0.1)):
+                            return
+                    if self._seek is not None and hasattr(source, "seek"):
+                        source.seek(self._seek * 1e6)
+                        self._seek = None
+                        first_t = None
+                        jumped = True
+                        break
                 recorder = self.recorder
                 if recorder is not None and recorder.targets is None:
                     for item in windows:

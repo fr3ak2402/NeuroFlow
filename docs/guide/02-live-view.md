@@ -6,7 +6,7 @@ Shows the events of a camera or a recording as images, with the tile grid and th
 
 ## Source
 
-- **Recording:** choose a `.h5` or `.raw` file of the project in the list, or type its path below. **Loop** starts it again at the end, **Speed** plays it slower or faster than real time.
+- **Recording:** choose a `.h5` or `.raw` file of the project in the list, or type its path below. **Loop** starts it again at the end, **Speed** plays it slower or faster than real time: from 0.01× (slow motion: one second of the recording takes 100 s, good for following single insects) to 8×. At low speeds a shorter **Time window** gives smoother motion, since the view shows one window at a time.
 - **Camera:** connected cameras and the cameras of `cameras.json`. The arrows search again after you plug a camera in. A camera of `cameras.json` uses its driver settings from there (see [Configuration](configuration.md#cameras)).
 - **Second camera:** another camera of `cameras.json`, shown beside the first, see [Two cameras](#two-cameras).
 
