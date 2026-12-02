@@ -1,5 +1,6 @@
 import {
   Activity,
+  Binoculars,
   Box,
   Brain,
   Camera,
@@ -33,6 +34,7 @@ const icons: Record<string, typeof Box> = {
   agent: Brain,
   require: Filter,
   label_events: Tag,
+  stereo: Binoculars,
   log: ScrollText,
   preview: Eye,
   write: FileOutput,
