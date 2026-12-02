@@ -168,6 +168,9 @@
   // recording the camera to an HDF5 file
   let recordName = $state('');
   let recordMax = $state<number | null>(null);
+  let recordTargets = $state(false);
+  // the agent of the running view (target pixels need it)
+  const runningAgent = $derived((status as any)?.settings?.agent ?? null);
   let recordBusy = $state(false);
   const recordingNow = $derived(status?.recording ?? null);
   const lastRecording = $derived(status?.last_recording ?? null);
@@ -185,7 +188,7 @@
     try {
       let path = recordName.trim();
       if (path && !path.includes('/')) path = `data/recordings/${path}`;
-      status = await api.liveRecord(path || undefined, recordMax);
+      status = await api.liveRecord(path || undefined, recordMax, recordTargets);
       recordName = '';
     } catch (error) {
       message = (error as Error).message;
@@ -390,8 +393,9 @@
               </div>
               <div class="mt-1 truncate font-mono text-[11px] text-ink-300" title={recordingNow.path}>{recordingNow.path}</div>
               <div class="mt-1 flex gap-3 font-mono text-[11px] text-ink-400">
-                <span>{eventsText(recordingNow.events)} events</span><span>{sizeText(recordingNow.bytes)}</span>
+                <span>{eventsText(recordingNow.events)}{recordingNow.targets ? ` of ${eventsText(recordingNow.seen)}` : ''} events</span><span>{sizeText(recordingNow.bytes)}</span>
               </div>
+              {#if recordingNow.targets}<div class="mt-0.5 text-[11px] text-ink-400">target pixels of “{recordingNow.targets}”</div>{/if}
               {#if recordingNow.backlog > 20}
                 <div class="mt-1 text-[11px] text-amber-300 light:text-amber-700">writing is behind ({recordingNow.backlog} windows waiting)</div>
               {/if}
@@ -403,11 +407,31 @@
           {:else}
             <input
               class="field w-full font-mono text-xs"
-              placeholder={`data/recordings/${recordStem}_<date>_<time>.h5`}
+              placeholder={`data/recordings/${recordStem}_<date>_<time>${recordTargets ? '_targets' : ''}.h5`}
               bind:value={recordName}
               disabled={!cameraRunning}
               title="file name or path in the project (empty: the name shown)"
             />
+            <div class="grid grid-cols-2 gap-1 rounded-lg border border-ink-700 bg-ink-900 p-1 text-xs">
+              <button
+                class={['rounded-md px-2 py-1.5 font-medium transition', !recordTargets ? 'bg-ink-700 text-ink-50 shadow' : 'text-ink-400 hover:text-ink-200']}
+                disabled={!cameraRunning}
+                onclick={() => (recordTargets = false)}>All events</button
+              >
+              <button
+                class={['rounded-md px-2 py-1.5 font-medium transition', recordTargets ? 'bg-ink-700 text-ink-50 shadow' : 'text-ink-400 hover:text-ink-200']}
+                disabled={!cameraRunning}
+                title="Only the events at the pixels where the agent sees a target class (an insect)"
+                onclick={() => (recordTargets = true)}>Target pixels only</button
+              >
+            </div>
+            {#if recordTargets}
+              <p class={['text-[11px] leading-snug', cameraRunning && !runningAgent ? 'text-amber-300 light:text-amber-700' : 'text-ink-500']}>
+                {cameraRunning && !runningAgent
+                  ? 'Choose an agent and press Apply settings: its target pixels decide which events are kept.'
+                  : `Only events at the pixels where ${runningAgent ? `“${runningAgent}”` : 'the agent'} sees a target class (as Target pixels shows them).`}
+              </p>
+            {/if}
             <div class="flex items-center gap-2">
               <label class="flex items-center gap-2 text-xs text-ink-400">
                 Stop after
@@ -416,7 +440,7 @@
               </label>
               <button
                 class="btn-ghost ml-auto border-rose-500/40 text-rose-300 hover:bg-rose-500/10 light:text-rose-700"
-                disabled={!cameraRunning || recordBusy}
+                disabled={!cameraRunning || recordBusy || (recordTargets && !runningAgent)}
                 title={cameraRunning ? 'Write the events of the camera to an HDF5 file' : 'Start the camera first'}
                 onclick={record}
               >
@@ -431,7 +455,10 @@
                 {lastRecording.error ? `Failed: ${lastRecording.error}` : lastRecording.writing ? 'Writing the rest…' : 'Saved'}
               </div>
               <div class="mt-0.5 truncate font-mono text-[11px] text-ink-200" title={lastRecording.path}>{lastRecording.path}</div>
-              <div class="mt-0.5 font-mono text-[11px] text-ink-500">{clockText(lastRecording.seconds)} · {eventsText(lastRecording.events)} events · {sizeText(lastRecording.bytes)}</div>
+              <div class="mt-0.5 font-mono text-[11px] text-ink-500">
+                {clockText(lastRecording.seconds)} · {eventsText(lastRecording.events)}{lastRecording.targets ? ` of ${eventsText(lastRecording.seen)}` : ''} events · {sizeText(lastRecording.bytes)}
+              </div>
+              {#if lastRecording.targets}<div class="mt-0.5 text-[11px] text-ink-500">only target pixels of “{lastRecording.targets}”</div>{/if}
               {#if !lastRecording.writing && !lastRecording.error}
                 <div class="mt-1.5 flex gap-3">
                   <button class="flex items-center gap-1 text-accent-400 hover:underline" onclick={() => playRecording(lastRecording!.path)}><Play class="size-3" />Play</button>
