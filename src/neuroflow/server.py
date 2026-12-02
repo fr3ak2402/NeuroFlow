@@ -305,9 +305,10 @@ def create_app(project: Project) -> FastAPI:
 
     @app.post("/api/live/record")
     def live_record(body: dict = Body(default={})):
-        """{"path": "data/recordings/x.h5" (optional), "max_s": 60 (optional)}: record the camera."""
+        """{"path": "data/recordings/x.h5", "max_s": 60, "only_targets": true} (all optional): record the
+        camera; only_targets: only the events at the target pixels of the view's agent."""
         try:
-            return live.record(body.get("path") or None, body.get("max_s"))
+            return live.record(body.get("path") or None, body.get("max_s"), bool(body.get("only_targets")))
         except FileExistsError as error:
             raise fail(error, 409)
         except ValueError as error:

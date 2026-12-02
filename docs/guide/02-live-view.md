@@ -38,13 +38,24 @@ While a camera runs, **Record** writes its events to an HDF5 file (`.h5`) that o
 
 1. Choose the camera and press **Start**.
 2. Optional: a file name (`bees_morning` becomes `data/recordings/bees_morning.h5`; a name with `/` is a path in the project) and **Stop after** a number of seconds. Without a name the file is `data/recordings/<camera>_<date>_<time>.h5`.
-3. **Record**. While it records, *REC* with the time is shown on the image and on the left with the number of events and the file size.
-4. **Stop recording** (or the time is up, or **Stop** ends the view): the rest is written and the file closed. **Play** opens the recording here, **Files** shows its folder.
+3. Optional: **Target pixels only** (see below).
+4. **Record**. While it records, *REC* with the time is shown on the image and on the left with the number of events and the file size.
+5. **Stop recording** (or the time is up, or **Stop** ends the view): the rest is written and the file closed. **Play** opens the recording here, **Files** shows its folder.
 
 What is written:
 
 - the events as the camera configuration delivers them (after its filters), with their camera time stamps, in `/events` (`x`, `y`, `t`, `p`), the sensor size, and attributes such as the camera and the date;
 - compressed with LZF, which is fast enough for millions of events per second; the file is written by its own thread, so the view does not slow down. *writing is behind* appears if the disk cannot keep up.
+
+### Only the target pixels
+
+**Target pixels only** keeps just the events at the pixels where the agent of the view sees a target class, for instance an insect: the pixels that **Target pixels** colours. For a classification agent these are the events in its selected tiles. Choose the agent (and **Apply settings** while the camera runs) before you record.
+
+- The agent decides per time window; events of a window without a detection are left out.
+- The recording shows *kept of seen* events (for instance *41.8 k of 83.5 k*), the file name ends with `_targets`, and its attributes name the agent.
+- The file is an ordinary recording: play it, label it or use it for training.
+
+This is the same as the `label_events` step of a workflow with `only_labeled`, live.
 
 An existing file is never overwritten. Only cameras are recorded; a recording is a file already.
 
