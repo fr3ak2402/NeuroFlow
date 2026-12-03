@@ -431,3 +431,42 @@ export function uploadFile(file: File, folder: string, name: string, overwrite: 
   });
   return { done, abort: () => request.abort() };
 }
+
+// Saved benchmarks, compared (src/neuroflow/benchmarks.py)
+export interface BenchmarkRow {
+  key: string;
+  runs_on: string | null;
+  error: string | null;
+  fell_back?: boolean;
+  [metric: string]: number | string | boolean | null | undefined;
+}
+
+export interface Benchmark {
+  id: string;
+  source: 'job' | 'file';
+  job?: string;
+  path?: string;
+  error?: string;
+  kind?: 'model' | 'workflow';
+  name?: string;
+  detail?: string | null;
+  created?: string | null;
+  label?: string;
+  precision?: string | null;
+  machine?: { label: string; short: string; headline: string; rows: [string, string][]; processor?: string | null; gpu?: string | null };
+  rows?: BenchmarkRow[];
+}
+
+export interface BenchmarkMetric {
+  key: string;
+  label: string;
+  unit: string;
+  higher: boolean | null;
+}
+
+export const benchmarksApi = {
+  list: () => request<{ benchmarks: Benchmark[]; metrics: Record<'model' | 'workflow', BenchmarkMetric[]> }>('GET', '/api/benchmarks'),
+  keep: (id: string, label?: string) => request<{ path: string }>('POST', '/api/benchmarks/keep', { id, label }),
+  label: (id: string, label: string) => request<{ ok: boolean }>('POST', '/api/benchmarks/label', { id, label }),
+  downloadUrl: (id: string) => `/api/benchmarks/download?id=${encodeURIComponent(id)}`,
+};
