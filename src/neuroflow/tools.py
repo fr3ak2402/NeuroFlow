@@ -125,6 +125,8 @@ TOOLS: list[dict[str, typing.Any]] = [
              "show_if": {"recording": "*"}, "advanced": True},
             {"name": "inputs", "label": "Inputs", "type": "int", "flag": "--inputs", "placeholder": "all, or 64 random",
              "advanced": True},
+            {"name": "usage", "label": "Measure CPU, GPU and RAM usage", "type": "bool", "default": False, "flag": "--usage",
+             "help": "each device runs at least 2 s more for the measurement"},
         ],
     },
     {
@@ -145,6 +147,8 @@ TOOLS: list[dict[str, typing.Any]] = [
             {"name": "quick", "label": "Quick run (first 10 blocks)", "type": "bool", "default": False, "flag": "--quick"},
             {"name": "skip_model", "label": "Skip the frame and model measurements", "type": "bool", "default": False,
              "flag": "--skip-model", "advanced": True},
+            {"name": "usage", "label": "Measure CPU, GPU and RAM usage", "type": "bool", "default": False, "flag": "--usage",
+             "help": "one sample per second while each setting runs"},
             {"name": "cpus", "label": "CPU cores", "type": "int", "flag": "--cpus", "placeholder": "all", "advanced": True},
             {"name": "output", "label": "Output folder", "type": "text", "default": "output", "flag": "--output", "advanced": True,
              "help": "benchmark_<date>_<time>/ with the files of each setting and benchmark.json"},
