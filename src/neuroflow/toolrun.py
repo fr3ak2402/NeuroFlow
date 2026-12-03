@@ -137,7 +137,12 @@ def benchmark(request: dict) -> int:
         say("error: no device to run")
         return 1
     say(f"agent {config.name}: {config.model_path.name} on {', '.join(devices)}")
-    results = benchmark_agent(config, devices, frames=frames, count=params.get("inputs", 0))
+    import inspect
+
+    extra = {}
+    if params.get("usage") and "usage_s" in inspect.signature(benchmark_agent).parameters:
+        extra["usage_s"] = 2.0  # CPU, GPU and RAM usage (openNVE 1.3)
+    results = benchmark_agent(config, devices, frames=frames, count=params.get("inputs", 0), **extra)
     say("")
     say(benchmark_report(results))
     data = {"agent": config.name, "model": str(config.model_path), "results": results}
@@ -175,10 +180,16 @@ def workflow_benchmark(request: dict) -> int:
 
     root = pathlib.Path(request["root"])
     output = pathlib.Path(params.get("output") or "output")
+    import inspect
+
+    extra = {}
+    if "usage" in inspect.signature(opennve.benchmark_workflow).parameters:  # openNVE with usage measurement
+        extra["usage"] = bool(params.get("usage"))
     report_data = opennve.benchmark_workflow(
         request["files"]["workflows"], params["workflow"], settings=settings or None, recording=params.get("recording"),
         precision=params.get("precision", "fp16"), cpus=params.get("cpus"), blocks=10 if params.get("quick") else None,
         model=not params.get("skip_model"), output=output if output.is_absolute() else root / output, say=progress,
+        **extra,
     )
     report_data.pop("system", None)  # replaced by the summary
     try:
