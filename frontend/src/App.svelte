@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Activity, CircleHelp, Cpu, FolderOpen, FolderTree, Network, Settings, SlidersHorizontal, Workflow } from '@lucide/svelte';
+  import { Activity, ChartColumn, CircleHelp, Cpu, FolderOpen, FolderTree, Network, Settings, SlidersHorizontal, Workflow } from '@lucide/svelte';
   import { api, type Info, type ProjectInfo } from './lib/api';
   import LivePage from './lib/live/LivePage.svelte';
   import WorkflowsPage from './lib/workflows/WorkflowsPage.svelte';
@@ -8,17 +8,19 @@
   import ConfigPage from './lib/config/ConfigPage.svelte';
   import ModelsPage from './lib/tools/ModelsPage.svelte';
   import NetworksPage from './lib/networks/NetworksPage.svelte';
+  import ComparePage from './lib/benchmarks/ComparePage.svelte';
   import FilesPage from './lib/files/FilesPage.svelte';
   import SettingsDialog from './lib/SettingsDialog.svelte';
   import HelpPage from './lib/help/HelpPage.svelte';
   import { initTheme } from './lib/theme.svelte';
 
-  type Page = 'live' | 'workflows' | 'config' | 'models' | 'networks' | 'files' | 'project' | 'help';
+  type Page = 'live' | 'workflows' | 'config' | 'models' | 'compare' | 'networks' | 'files' | 'project' | 'help';
   const pages: { id: Page; title: string; short: string; icon: typeof Activity }[] = [
     { id: 'live', title: 'Live view', short: 'Live', icon: Activity },
     { id: 'workflows', title: 'Workflows', short: 'Workflows', icon: Workflow },
     { id: 'config', title: 'Agents, frames and cameras', short: 'Config', icon: SlidersHorizontal },
     { id: 'models', title: 'Quantize, transfer, benchmark and evaluate models', short: 'Models', icon: Cpu },
+    { id: 'compare', title: 'Compare saved benchmarks: computers, devices, settings', short: 'Compare', icon: ChartColumn },
     { id: 'networks', title: 'Layers, weights and biases of a model', short: 'Networks', icon: Network },
     { id: 'files', title: 'Recordings, configuration, models and outputs: browse and upload', short: 'Files', icon: FolderTree },
     { id: 'project', title: 'Project', short: 'Project', icon: FolderOpen },
@@ -114,6 +116,8 @@
           <ConfigPage {project} onsaved={reload} />
         {:else if page === 'models'}
           <ModelsPage {project} onsaved={reload} />
+        {:else if page === 'compare'}
+          <ComparePage />
         {:else if page === 'networks'}
           <NetworksPage {project} />
         {:else if page === 'files'}
