@@ -21,10 +21,20 @@ To delete a step or a connection, select it and press `Delete` or `Backspace`. A
 | Kind | Examples | Role |
 |---|---|---|
 | Sources | camera, recording, hdf5, raw | where the events come from |
-| Processing | windows, frames, agent, label_events, log | turn events into images, run agents, label events |
+| Processing | windows, frames, agent, require, stereo, label_events, log | turn events into images, run agents, keep only detections, compare two cameras, label events |
 | Outputs | write, preview | write results to files (`jsonl`, …), show them in the live view |
 
 Each step in the list has a short description; plugins of openNVE add their own steps.
+
+### Two cameras
+
+A **camera** step with two cameras (*Cameras*: `left, right`) processes both, each on its own: one output file per camera with `{camera}` in the path of **write**. Add the optional step **stereo** after **agent** to compare them (needs openNVE 1.3):
+
+- it pairs the blocks of both cameras with the same time (with the sync cable: exactly the same);
+- **confirm** keeps only the insects both cameras saw — the others are left out by **require** and **label_events** after it;
+- with **max_dy** (cameras side by side, rectified) it pairs the insects of both images and gives their disparity, with **focal_px** and **baseline_mm** their distance (in the JSON lines of **write**, format `jsonl`).
+
+Without the stereo step nothing changes: both cameras are processed independently.
 
 ## Running
 
