@@ -79,6 +79,26 @@ def test_recording_slider(client):
     assert client.post("/api/live/seek", json={"position_s": 1}).status_code == 400
 
 
+def test_slow_motion_and_jump(client):
+    """At 0.1x a 200 ms window takes 2 s; a jump does not wait for it."""
+    import time
+
+    from opennve.recordings.reader import RecordingReader
+
+    if not hasattr(RecordingReader, "seek"):
+        pytest.skip("openNVE without seek()")
+    client.post("/api/live/start", json={"source": {"recording": "data/recording.h5", "loop": False, "speed": 0.1},
+                                         "window_ms": 200})
+    with client.websocket_connect("/api/live/stream") as socket:
+        first, _ = _message(socket.receive_bytes())
+        assert first["position_s"] < 0.25
+        began = time.perf_counter()
+        assert client.post("/api/live/seek", json={"position_s": 1.5}).status_code == 200
+        header, _ = _message(socket.receive_bytes())
+    assert 1.35 <= header["position_s"] <= 1.6 and time.perf_counter() - began < 1.5
+    client.post("/api/live/stop")
+
+
 def test_overlays_change_while_running(client):
     client.post("/api/live/start", json={"source": {"recording": "data/recording.h5", "speed": 4}, "frame": "t16"})
     status = client.post("/api/live/display", json={"detections": False, "tiles": False}).json()
