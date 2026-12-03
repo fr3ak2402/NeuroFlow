@@ -33,13 +33,14 @@ export interface ConnectedCamera {
 
 export interface Cameras {
   connected: ConnectedCamera[];
-  configured: { name: string; model: string; serial: string | null }[];
+  configured: { name: string; model: string; serial: string | null; role?: 'primary' | 'secondary' | null }[];
   error: string | null;
 }
 
 export interface LiveSettings {
   source:
     | { camera: string | { model: string; serial: string | null } }
+    | { cameras: string[] }
     | { recording: string; loop?: boolean; speed?: number; start_s?: number };
   window_ms?: number | null;
   frame?: string | null;
@@ -47,9 +48,10 @@ export interface LiveSettings {
   tiles?: boolean;
   detections?: boolean;
   pixels?: boolean;
+  layout?: 'row' | 'column';
 }
 
-export type LiveDisplay = Pick<LiveSettings, 'tiles' | 'detections' | 'pixels'>;
+export type LiveDisplay = Pick<LiveSettings, 'tiles' | 'detections' | 'pixels' | 'layout'>;
 
 export interface RecordingInfo {
   path: string;
@@ -74,6 +76,8 @@ export interface LiveRecording {
   backlog: number;
   error: string | null;
   started: string;
+  // several cameras: one file per camera
+  files?: (LiveRecording & { camera: string })[];
 }
 
 export interface LiveStatus {
@@ -84,6 +88,7 @@ export interface LiveStatus {
   error: string | null;
   finished?: boolean;
   frames?: number;
+  synchronized?: boolean | null;
   statistics: Record<string, unknown>;
 }
 

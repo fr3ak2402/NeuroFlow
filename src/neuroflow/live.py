@@ -63,12 +63,101 @@ class Hub:
             return after, None
 
 
+LAYOUTS = ("row", "column")
+GAP = 8  # pixels between the images of several cameras
+GAP_COLOR = (12, 12, 16)
+MAX_QUEUED_MS = 300  # a camera without windows for this long is shown empty (else the others wait)
+
+
+def clock_role(config) -> typing.Optional[str]:
+    """"primary" (sends its clock on the sync output), "secondary" (takes the clock from the sync
+    input) or None (own clock) of a camera configuration."""
+    clock = getattr(getattr(config, "settings", None), "clock", None)
+    name = getattr(clock, "name", str(clock or "")).upper()
+    return {"INTERNAL_WITH_OUTPUT_ENABLED": "primary", "EXTERNAL": "secondary"}.get(name)
+
+
+def paired_windows(cameras: dict, window_ms, stop: threading.Event) -> typing.Iterator[tuple[list, bool]]:
+    """Windows of several cameras that belong together: ([window or None per camera], same time).
+
+    Windows of the cameras with the same start_t are paired (with synchronized clocks they have the
+    same boundaries). A camera that delivers no window for MAX_QUEUED_MS while the others do is
+    shown empty (None). Clocks that are more than a second apart (no sync cable) are paired in the
+    order the windows arrive (same time: False).
+    """
+    import collections
+
+    names = list(cameras)
+    queues = {name: collections.deque() for name in names}
+    backlogs = {name: 0 for name in names}
+    while not stop.is_set():
+        # the camera with the largest backlog first, so that none falls behind
+        for name in sorted(names, key=lambda n: -backlogs[n]):
+            camera = cameras[name]
+            try:
+                windows = camera.read_windows(window_ms)
+            except StopIteration:
+                return
+            queues[name].extend(windows)
+            backlogs[name] = 0 if not windows else backlogs[name] + len(windows)
+        while True:
+            if all(queues[name] for name in names):
+                fronts = [queues[name][0].start_t for name in names]
+                low, high = min(fronts), max(fronts)
+                if low == high:
+                    yield [queues[name].popleft() for name in names], True
+                elif high - low > 1_000_000:  # different clocks: pair as they come
+                    yield [queues[name].popleft() for name in names], False
+                else:  # windows that have no partner: the other cameras are already later
+                    for name in names:
+                        if queues[name][0].start_t < high:
+                            queues[name].popleft()
+                continue
+            waiting = [name for name in names if queues[name]]
+            if not waiting:
+                break
+            spans = [queues[name][-1].end_t - queues[name][0].start_t for name in waiting]
+            if max(spans) < MAX_QUEUED_MS * 1000:
+                break
+            # a camera without windows (no events): show the others alone
+            start = min(queues[name][0].start_t for name in waiting)
+            yield [queues[name].popleft() if queues[name] and queues[name][0].start_t == start else None for name in names], True
+
+
+def compose(images: list, layout: str) -> tuple[np.ndarray, list[dict]]:
+    """The images of several cameras in one: side by side (row) or one above the other (column).
+    Returns the image and the position and size of each part."""
+    if len(images) == 1:
+        return images[0], [{"x": 0, "y": 0, "width": images[0].shape[1], "height": images[0].shape[0]}]
+    if layout == "column":
+        width = max(image.shape[1] for image in images)
+        height = sum(image.shape[0] for image in images) + GAP * (len(images) - 1)
+    else:
+        width = sum(image.shape[1] for image in images) + GAP * (len(images) - 1)
+        height = max(image.shape[0] for image in images)
+    canvas = np.empty((height, width, 3), np.uint8)
+    canvas[:] = GAP_COLOR
+    parts = []
+    x = y = 0
+    for image in images:
+        h, w = image.shape[:2]
+        canvas[y:y + h, x:x + w] = image
+        parts.append({"x": x, "y": y, "width": w, "height": h})
+        if layout == "column":
+            y += h + GAP
+        else:
+            x += w + GAP
+    return canvas, parts
+
+
 @dataclasses.dataclass
 class LiveSettings:
     """What the live view shows.
 
     source: {"camera": name} (from cameras.json), {"camera": {"model": ..., "serial": ...}}
-        (a connected camera without configuration) or {"recording": path, "loop": true, "speed": 1.0,
+        (a connected camera without configuration), {"cameras": [name, name]} (several cameras of
+        cameras.json at once, for instance two connected with the sync cable: their windows with the
+        same time are shown side by side) or {"recording": path, "loop": true, "speed": 1.0,
         "start_s": 0} (start_s: position in seconds from the start of the recording; the view can
         jump while it runs, LiveManager.seek).
     window_ms: length of a time window (None: from the camera configuration / 40 ms).
@@ -78,7 +167,8 @@ class LiveSettings:
     tiles: draw the tile grid (grey).
     detections: frame the tiles the agent selected (yellow).
     pixels: colour the target pixels of a segmentation agent (pink).
-    tiles, detections and pixels can be changed while the view runs (LiveManager.display).
+    layout: several cameras "row" (side by side) or "column" (one above the other).
+    tiles, detections, pixels and layout can be changed while the view runs (LiveManager.display).
     """
 
     source: dict
@@ -88,6 +178,7 @@ class LiveSettings:
     tiles: bool = True
     detections: bool = True
     pixels: bool = True
+    layout: str = "row"
 
     @classmethod
     def from_dict(cls, data: dict) -> "LiveSettings":
@@ -95,8 +186,18 @@ class LiveSettings:
         if unknown:
             raise ValueError(f"unknown live view setting(s): {', '.join(sorted(unknown))}")
         settings = cls(**data)
-        if not isinstance(settings.source, dict) or not ({"camera", "recording"} & set(settings.source)):
-            raise ValueError('source must be {"camera": ...} or {"recording": path}')
+        if not isinstance(settings.source, dict) or not ({"camera", "cameras", "recording"} & set(settings.source)):
+            raise ValueError('source must be {"camera": ...}, {"cameras": [...]} or {"recording": path}')
+        if "cameras" in settings.source:
+            names = settings.source["cameras"]
+            if not isinstance(names, list) or not names or not all(isinstance(name, str) and name for name in names):
+                raise ValueError("cameras must be a list of camera names of cameras.json")
+            if len(set(names)) != len(names):
+                raise ValueError("a camera can be shown only once")
+            if len(names) == 1:
+                settings.source = {"camera": names[0]}
+        if settings.layout not in LAYOUTS:
+            raise ValueError(f"layout must be {' or '.join(LAYOUTS)}")
         if settings.window_ms is not None and not settings.window_ms > 0:
             raise ValueError("window_ms must be positive")
         return settings
@@ -233,6 +334,78 @@ class Recorder:
         }
 
 
+class RecorderSet:
+    """Recorders of several cameras (one file per camera) with the interface of one Recorder."""
+
+    def __init__(self, recorders: dict):
+        self.recorders = recorders  # camera name -> Recorder
+        self.targets = next(iter(recorders.values())).targets
+        self.relative = ", ".join(recorder.relative for recorder in recorders.values())
+
+    @property
+    def full(self) -> bool:
+        return any(recorder.full for recorder in self.recorders.values())
+
+    def add(self, window, events=None) -> None:
+        recorder = self.recorders.get(window.camera)
+        if recorder is not None:
+            recorder.add(window, events)
+
+    def stop(self, timeout: float = 60.0) -> None:
+        for recorder in self.recorders.values():
+            if recorder.stopped is None:
+                recorder.stopped = time.time()
+                recorder._queue.put(None)
+        for recorder in self.recorders.values():
+            recorder.stop(timeout)
+
+    def status(self) -> dict:
+        files = [{**recorder.status(), "camera": name} for name, recorder in self.recorders.items()]
+        first = files[0]
+        return {
+            **first,
+            "recording": all(f["recording"] for f in files),
+            "writing": any(f["writing"] for f in files),
+            "seconds": max(f["seconds"] for f in files),
+            "events": sum(f["events"] for f in files),
+            "seen": sum(f["seen"] for f in files),
+            "bytes": sum(f["bytes"] for f in files),
+            "backlog": sum(f["backlog"] for f in files),
+            "error": next((f"{f['camera']}: {f['error']}" for f in files if f["error"]), None),
+            "files": files,
+        }
+
+
+class Cameras:
+    """Several cameras of cameras.json, opened together (sync secondaries first, see
+    opennve.open_cameras), closed together."""
+
+    def __init__(self, configs: list):
+        import opennve
+
+        self.configs = configs
+        self.roles = {config.name: clock_role(config) for config in configs}
+        self.cameras = opennve.open_cameras(configs)
+
+    @property
+    def synchronized(self) -> bool:
+        """The configuration has one sync primary and the other cameras are secondaries."""
+        roles = list(self.roles.values())
+        return roles.count("primary") == 1 and roles.count("secondary") == len(roles) - 1
+
+    def size(self, name: str) -> tuple[int, int]:
+        camera = self.cameras[name]
+        return camera.width, camera.height
+
+    def __enter__(self) -> "Cameras":
+        return self
+
+    def __exit__(self, *_) -> None:
+        for camera in self.cameras.values():
+            with contextlib.suppress(Exception):
+                camera.close()
+
+
 class LiveSession:
     """Reads, renders and publishes until stop()."""
 
@@ -251,11 +424,14 @@ class LiveSession:
         self.label = self._label()
         self.recorder: typing.Optional[Recorder] = None
         self.last_recording: typing.Optional[dict] = None
+        self.synchronized: typing.Optional[bool] = None  # several cameras: sync primary and secondaries
 
     def _label(self) -> str:
         source = self.settings.source
         if "recording" in source:
             return f"recording {source['recording']}"
+        if "cameras" in source:
+            return "cameras " + " + ".join(source["cameras"])
         camera = source["camera"]
         if isinstance(camera, dict):
             return f"camera {camera.get('model', '')} {camera.get('serial', '')}".strip()
@@ -281,26 +457,37 @@ class LiveSession:
 
     # ------------------------------------------------------------------ recording
 
-    def record(self, path: pathlib.Path, relative: str, max_s: typing.Optional[float] = None, targets: bool = False) -> dict:
-        """Starts writing the events of the camera to an HDF5 file (targets: only the events at the
-        target pixels of the agent of the view)."""
-        if "camera" not in self.settings.source:
+    def record(self, files: list, max_s: typing.Optional[float] = None, targets: bool = False) -> dict:
+        """Starts writing the events of the camera to an HDF5 file, with several cameras one file per
+        camera (files: [(camera name, path, relative path)]; targets: only the events at the target
+        pixels of the agent of the view)."""
+        if "camera" not in self.settings.source and "cameras" not in self.settings.source:
             raise ValueError("only the events of a camera are recorded")
         if not self.running:
             raise ValueError("the live view does not run")
         if self.recorder is not None:
             raise ValueError(f"already recording to {self.recorder.relative}")
-        camera = self.settings.source["camera"]
-        attrs = {"source": "NeuroFlow live view", "camera": camera if isinstance(camera, str) else camera.get("serial") or camera.get("model"),
-                 "camera_model": camera.get("model") if isinstance(camera, dict) else None,
-                 "recorded": datetime.datetime.now().astimezone().isoformat(timespec="seconds")}
+        recorded = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+        if "cameras" in self.settings.source:
+            names = list(self.settings.source["cameras"])
+            attrs = {"source": "NeuroFlow live view", "recorded": recorded, "cameras": ",".join(names),
+                     "synchronized": bool(self.synchronized)}
+        else:
+            camera = self.settings.source["camera"]
+            attrs = {"source": "NeuroFlow live view", "camera": camera if isinstance(camera, str) else camera.get("serial") or camera.get("model"),
+                     "camera_model": camera.get("model") if isinstance(camera, dict) else None, "recorded": recorded}
         agent = None
         if targets:
             agent = self.settings.agent
             if not agent:
                 raise ValueError("only target pixels: choose an agent in the live view first")
             attrs.update({"events": "only at the target pixels of the agent", "agent": agent})
-        self.recorder = Recorder(path, relative, attrs, max_s, targets=agent)
+        if "cameras" in self.settings.source:
+            self.recorder = RecorderSet({name: Recorder(path, relative, {**attrs, "camera": name}, max_s, targets=agent)
+                                         for name, path, relative in files})
+        else:
+            _, path, relative = files[0]
+            self.recorder = Recorder(path, relative, attrs, max_s, targets=agent)
         return self.recorder.status()
 
     def stop_recording(self) -> typing.Optional[dict]:
@@ -326,6 +513,7 @@ class LiveSession:
             "seconds": round(time.time() - self.started, 1),
             "error": self.error,
             "finished": self.finished,
+            "synchronized": self.synchronized,
             "statistics": self.hub.header,
         }
 
@@ -340,6 +528,15 @@ class LiveSession:
             if not path.is_file():
                 raise ValueError(f"recording not found: {source['recording']}")
             return opennve.open_recording(path, zero_time=True)
+        if "cameras" in source:
+            configs = {config.name: config for config in self.project.camera_configs()}
+            missing = [name for name in source["cameras"] if name not in configs]
+            if missing:
+                raise ValueError(f"no camera named {', '.join(map(repr, missing))} in "
+                                 f"{self.project.relative(self.project.cameras) or 'cameras.json'}")
+            cameras = Cameras([configs[name] for name in source["cameras"]])
+            self.synchronized = cameras.synchronized
+            return cameras
         camera = source["camera"]
         if isinstance(camera, dict):
             return opennve.open_camera(camera)
@@ -398,12 +595,45 @@ class LiveSession:
             agent = opennve.Agent(agent_config).load()
         return frame_config, agent
 
-    def _show(self, source, frame_config, agent) -> None:
-        from opennve.frames import FrameEngine
+    def _groups(self, source):
+        """([window or None per camera], same time) until the source ends."""
+        if isinstance(source, Cameras):
+            yield from paired_windows(source.cameras, self.settings.window_ms, self._stop)
+        else:
+            for window in source.windows(self.settings.window_ms):
+                yield [window], True
 
+    def _render(self, window, engine, frame_config, agent, size):
+        """Image, header values and agent result of one window (None: an empty image)."""
+        values: dict = {}
+        result = None
+        if window is None:
+            width, height = size
+            image = np.zeros((height, width, 3), np.uint8)
+            return image, {"events": 0, "empty": True}, None, engine
+        values["events"] = len(window)
+        if frame_config is None:
+            image = render.window_image(window)
+        else:
+            if engine is None:
+                from opennve.frames import FrameEngine
+
+                engine = FrameEngine.from_config(frame_config, window.width, window.height)
+            frame = engine.build_window(window)
+            image = render.frame_image(frame, self.settings.tiles)
+            values["tiles"] = len(frame.tiles)
+            if agent is not None:
+                result = agent.predict(frame)
+                values["inference_ms"] = round(result.inference_ms, 2)
+                values.update(render.draw_results(image, [result], self.settings.detections, self.settings.pixels))
+        return image, values, result, engine
+
+    def _show(self, source, frame_config, agent) -> None:
         source_kind = "recording" if "recording" in self.settings.source else "camera"
+        multi = isinstance(source, Cameras)
+        names = list(source.cameras) if multi else [None]
         speed = float(self.settings.source.get("speed", 1.0) or 1.0)
-        engine = None
+        engines: dict = {}
         first_t = None
         wall_start = time.perf_counter()
         last = time.perf_counter()
@@ -411,7 +641,7 @@ class LiveSession:
         rate = 0.0
         while True:
             jumped = False
-            for window in source.windows(self.settings.window_ms):
+            for windows, same_time in self._groups(source):
                 if self._stop.is_set():
                     return
                 if self._seek is not None and hasattr(source, "seek"):
@@ -422,6 +652,7 @@ class LiveSession:
                     first_t = None
                     jumped = True
                     break
+                window = next(w for w in windows if w is not None)
                 if first_t is None:
                     first_t = window.start_t
                     wall_start = time.perf_counter()
@@ -433,45 +664,62 @@ class LiveSession:
                         return
                 recorder = self.recorder
                 if recorder is not None and recorder.targets is None:
-                    recorder.add(window)
+                    for item in windows:
+                        if item is not None:
+                            recorder.add(item)
                     if recorder.full:  # the maximum length: stop and close the file
                         self.stop_recording()
                 began = time.perf_counter()
-                result = None
+                images, parts_values = [], []
+                for index, (name, item) in enumerate(zip(names, windows)):
+                    size = source.size(name) if multi else (window.width, window.height)
+                    image, values, result, engines[index] = self._render(item, engines.get(index), frame_config, agent, size)
+                    images.append(image)
+                    parts_values.append(values)
+                    if recorder is not None and recorder.targets is not None and item is not None:
+                        recorder.add(item, target_events(item, result) if result is not None else item.polarity_events[:0])
+                if recorder is not None and recorder.targets is not None and recorder.full:
+                    self.stop_recording()
+                image, parts = compose(images, self.settings.layout)
+                total = sum(values.get("events", 0) for values in parts_values)
                 header: dict = {
                     "source": self.label,
                     "t_s": round((window.end_t - first_t) / 1e6, 3),
                     "position_s": round(window.start_t / 1e6, 3) if source_kind == "recording" else None,
                     "duration_s": self.duration_s,
                     "window_ms": round((window.end_t - window.start_t) / 1000, 2),
-                    "events": len(window),
-                    "width": window.width,
-                    "height": window.height,
+                    "events": total,
+                    "width": image.shape[1],
+                    "height": image.shape[0],
                 }
-                if frame_config is None:
-                    image = render.window_image(window)
-                else:
-                    if engine is None:
-                        engine = FrameEngine.from_config(frame_config, window.width, window.height)
-                    frame = engine.build_window(window)
-                    image = render.frame_image(frame, self.settings.tiles)
+                if frame_config is not None:
                     header["frame"] = frame_config.name
-                    header["tiles"] = len(frame.tiles)
-                    if agent is not None:
-                        result = agent.predict(frame)
-                        header["agent"] = agent.name
-                        header["inference_ms"] = round(result.inference_ms, 2)
-                        header.update(render.draw_results(image, [result], self.settings.detections, self.settings.pixels))
-                if recorder is not None and recorder.targets is not None:
-                    recorder.add(window, target_events(window, result) if result is not None else window.polarity_events[:0])
-                    if recorder.full:
-                        self.stop_recording()
+                    header["tiles"] = sum(values.get("tiles", 0) for values in parts_values)
+                if agent is not None:
+                    header["agent"] = agent.name
+                    header["inference_ms"] = round(sum(values.get("inference_ms", 0) for values in parts_values), 2)
+                    header["selected_tiles"] = sum(values.get("selected_tiles", 0) for values in parts_values)
+                    header["target_pixels"] = sum(values.get("target_pixels", 0) for values in parts_values)
+                    labels: dict = {}
+                    for values in parts_values:
+                        for label, count in values.get("labels", {}).items():
+                            labels[label] = labels.get(label, 0) + count
+                    header["labels"] = labels
+                if multi:
+                    header["cameras"] = [
+                        {"name": name, **part, **values, "role": source.roles.get(name),
+                         "start_t": item.start_t if item is not None else None}
+                        for name, part, values, item in zip(names, parts, parts_values, windows)
+                    ]
+                    header["layout"] = self.settings.layout
+                    header["synchronized"] = source.synchronized
+                    header["same_time"] = same_time
                 jpeg = render.encode_jpeg(image)
                 now = time.perf_counter()
                 elapsed = max(now - last, 1e-6)
                 last = now
                 fps = 1 / elapsed if fps == 0 else 0.9 * fps + 0.1 / elapsed
-                events_per_s = len(window) / max((window.end_t - window.start_t) / 1e6, 1e-6)
+                events_per_s = total / max((window.end_t - window.start_t) / 1e6, 1e-6)
                 rate = events_per_s if rate == 0 else 0.9 * rate + 0.1 * events_per_s
                 header.update({"fps": round(fps, 1), "events_per_s": round(rate), "process_ms": round((now - began) * 1000, 1)})
                 self.frames += 1
@@ -519,25 +767,43 @@ class LiveManager:
         with self._lock:
             if self.session is None or not self.session.running:
                 raise ValueError("the live view does not run: start the camera first")
-            if "camera" not in self.session.settings.source:
+            source = self.session.settings.source
+            if "camera" not in source and "cameras" not in source:
                 raise ValueError("only the events of a camera are recorded")
             if targets and not self.session.settings.agent:
                 raise ValueError("only target pixels: choose an agent in the live view first (Apply settings)")
-            if not path:
-                camera = self.session.settings.source["camera"]
-                name = camera if isinstance(camera, str) else (camera.get("serial") or camera.get("model") or "camera")
-                name = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(name)).strip("_") or "camera"
-                path = f"data/recordings/{name}_{datetime.datetime.now():%Y%m%d_%H%M%S}{'_targets' if targets else ''}.h5"
-            if not path.lower().endswith((".h5", ".hdf5")):
-                path += ".h5"
+            stamp = f"{datetime.datetime.now():%Y%m%d_%H%M%S}{'_targets' if targets else ''}"
+
+            def clean(name) -> str:
+                return re.sub(r"[^A-Za-z0-9_.-]+", "_", str(name)).strip("_") or "camera"
+
+            if "cameras" in source:
+                # one file per camera: <name>_<date>_<time>.h5, or <path>_<name>.h5
+                if path:
+                    stem = path[:-3] if path.lower().endswith(".h5") else path[:-5] if path.lower().endswith(".hdf5") else path
+                    paths = [(name, f"{stem}_{clean(name)}.h5") for name in source["cameras"]]
+                else:
+                    paths = [(name, f"data/recordings/{clean(name)}_{stamp}.h5") for name in source["cameras"]]
+            else:
+                if not path:
+                    camera = source["camera"]
+                    name = camera if isinstance(camera, str) else (camera.get("serial") or camera.get("model") or "camera")
+                    path = f"data/recordings/{clean(name)}_{stamp}.h5"
+                if not path.lower().endswith((".h5", ".hdf5")):
+                    path += ".h5"
+                paths = [(None, path)]
             files = Files(self.project)
-            target = files.path(path, must_exist=False)
-            if target.exists():
-                raise FileExistsError(f"{path} exists already")
-            target.parent.mkdir(parents=True, exist_ok=True)
+            targets_files = []
+            for name, item in paths:
+                target = files.path(item, must_exist=False)
+                if target.exists():
+                    raise FileExistsError(f"{item} exists already")
+                targets_files.append((name, target, files.relative(target)))
             if max_s is not None and float(max_s) <= 0:
                 raise ValueError("the maximum length must be positive")
-            self.session.record(target, files.relative(target), max_s, targets)
+            for _, target, _ in targets_files:
+                target.parent.mkdir(parents=True, exist_ok=True)
+            self.session.record(targets_files, max_s, targets)
         return self.status()
 
     def stop_recording(self) -> dict:
@@ -546,15 +812,18 @@ class LiveManager:
                 self.session.stop_recording()
         return self.status()
 
-    DISPLAY = ("tiles", "detections", "pixels")
+    DISPLAY = ("tiles", "detections", "pixels", "layout")
 
     def display(self, changes: dict) -> dict:
-        """Changes what is drawn (tiles, detections, pixels) without restarting the view."""
+        """Changes what is drawn (tiles, detections, pixels) and the layout of several cameras
+        without restarting the view."""
         unknown = set(changes) - set(self.DISPLAY)
         if unknown:
             raise ValueError(f"only {', '.join(self.DISPLAY)} can be changed while the view runs, not {', '.join(sorted(unknown))}")
-        if any(not isinstance(value, bool) for value in changes.values()):
+        if any(not isinstance(value, bool) for key, value in changes.items() if key != "layout"):
             raise ValueError("tiles, detections and pixels are true or false")
+        if "layout" in changes and changes["layout"] not in LAYOUTS:
+            raise ValueError(f"layout must be {' or '.join(LAYOUTS)}")
         with self._lock:
             if self.session is not None:
                 for key, value in changes.items():
