@@ -101,6 +101,26 @@ Answers *which device setting is the fastest for my workflow on this computer?* 
 
 The outputs of each setting and `benchmark.json` with everything are in `output/benchmark_<date>_<time>/`. Fewer *same events* than 100 % with the GPU is normal with `fp16`: the GPU rounds differently. The same as `opennve benchmark-workflow` in a terminal; needs openNVE 1.3.
 
+## Compare benchmarks
+
+The page **Compare** (in the navigation on the left) shows saved benchmarks side by side — to compare computers, but also devices, models or settings.
+
+![Compare benchmarks](../compare-benchmarks.png)
+
+1. Choose **Model (agent)** (Benchmark) or **Workflow** (Workflow benchmark), and optionally an agent or workflow.
+2. Tick the benchmarks to compare. Each gets a colour.
+3. Choose the number: inputs or tiles per second, time, speed compared with the CPU, same events, the model alone, and — where measured — CPU, GPU and RAM usage.
+
+The chart has one group per device or setting and one bar per benchmark; a star marks the best value. Below: **All numbers** and **The computers** (model, processor, cores, RAM, GPU) side by side.
+
+**Where the benchmarks come from:**
+
+- The benchmark jobs of the Models page (*job*). Jobs are removed after 50 others: **Keep** (pin) saves one as `benchmarks/<computer>_<name>_<date>.json` in the project (*kept*).
+- The `benchmark.json` of `opennve benchmark-workflow` in `output/` (*command line*), and the JSON of `opennve benchmark --json` copied into `benchmarks/`.
+- **Other computers:** run the benchmark there (NeuroFlow or the openNVE command line), **Download** it there, and **Import** the file here — it is stored in `benchmarks/`. Use the same workflow and recording on every computer, so that the numbers compare.
+
+The pencil gives a benchmark an own name (for instance *Lab PC*); the computer's model or processor is the default.
+
 ## Evaluate
 
 Answers *how good is the model on my data?* — like the evaluation of the old program: the events a workflow found are compared with a **labeled recording**, event by event, and counted as true positives, false positives, false negatives and true negatives.

@@ -30,6 +30,10 @@
     GET  /api/models                    model files in the project
     GET  /api/camera-models             camera models with their default driver settings
     POST /api/agents/test               load an agent and run it once
+    GET  /api/benchmarks                saved benchmarks (jobs and files), normalized, to compare computers
+    POST /api/benchmarks/keep           keep a benchmark job as benchmarks/<computer>_<name>_<date>.json
+    POST /api/benchmarks/label          own label of a kept benchmark
+    GET  /api/benchmarks/download?id=   a benchmark as JSON, to import on another computer
     GET  /api/settings                  settings of the user (theme, ...)
     PUT  /api/settings                  change them
 """
@@ -39,6 +43,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import dataclasses
+import json
 import pathlib
 import os
 import platform
@@ -46,7 +51,7 @@ import threading
 import typing
 
 from fastapi import Body, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__, configs, files as project_files, networks as network_views, settings as user_settings, system as system_info, tools, workflows
@@ -509,6 +514,42 @@ def create_app(project: Project) -> FastAPI:
         except ValueError as error:
             return {"command": None, "error": str(error)}
         return {"command": shlex.join(tools.command_line(project, str(body.get("tool")), params)), "error": None}
+
+    from .benchmarks import Benchmarks, metrics as benchmark_metrics
+
+    benchmarks = Benchmarks(project, jobs)
+
+    @app.get("/api/benchmarks")
+    def benchmark_list():
+        return {"benchmarks": benchmarks.list(), "metrics": benchmark_metrics()}
+
+    @app.post("/api/benchmarks/keep")
+    def benchmark_keep(body: dict = Body(...)):
+        try:
+            return {"path": benchmarks.keep(str(body.get("id")), (body.get("label") or "").strip() or None)}
+        except KeyError:
+            raise fail(ValueError(f"no benchmark {body.get('id')}"), 404)
+        except (ValueError, OSError) as error:
+            raise fail(error)
+
+    @app.post("/api/benchmarks/label")
+    def benchmark_label(body: dict = Body(...)):
+        try:
+            benchmarks.label(str(body.get("id")), str(body.get("label") or "").strip())
+            return {"ok": True}
+        except (ValueError, OSError) as error:
+            raise fail(error)
+
+    @app.get("/api/benchmarks/download")
+    def benchmark_download(id: str):  # noqa: A002 - the query parameter
+        try:
+            name, data = benchmarks.raw(id)
+        except KeyError:
+            raise fail(ValueError(f"no benchmark {id}"), 404)
+        except (ValueError, OSError) as error:
+            raise fail(error)
+        return Response(json.dumps(data, indent=1), media_type="application/json",
+                        headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
     @app.get("/api/jobs")
     def job_list():
