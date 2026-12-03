@@ -66,13 +66,13 @@ Compares the devices for an agent: time per input, inputs per second, and whethe
 - **GPU:** `.keras` with TensorFlow's GPU support (macOS: `tensorflow-metal`), or `.tflite`.
 - **NPU:** `.tflite` only — quantize first.
 
-**Usage** shows how busy the computer was while each device ran (means; hover for the maxima and the whole computer):
+With **Measure CPU, GPU and RAM usage** (off by default, so that the times are measured without it), the column **Usage** shows how busy the computer was while each device ran (means; hover for the maxima and the whole computer):
 
 - **CPU:** load of all CPU cores by openNVE (100 % = every core busy).
 - **GPU:** load of the whole GPU — on Apple silicon, NVIDIA and AMD (Linux); `–` where the system does not tell it.
 - **RAM:** memory of openNVE (the bar: share of the computer's memory).
 
-A GPU near 100 % with a nearly idle CPU says that *CPU + GPU* or `gpu+cpu` in a workflow may help. Each device runs at least 2 seconds for enough measurements.
+A GPU near 100 % with a nearly idle CPU says that *CPU + GPU* or `gpu+cpu` in a workflow may help. With the measurement each device runs at least 2 seconds for enough samples.
 
 Below the table, **Measured on** names the computer of the measurement (processor, CPUs, RAM, system); open it for the details. It is kept with the job, so old results still say where they come from.
 
@@ -94,7 +94,7 @@ Answers *which device setting is the fastest for my workflow on this computer?* 
 **The report:**
 
 - **Fastest** setting and how much faster it is than the CPU.
-- **Table per setting:** time, tiles per second, speed compared with the CPU, **same events** (share of equal rows of the CSV written by the `write` step, compared with the CPU), **usage** (mean CPU, GPU and RAM while the workflow ran, as in [Benchmark](#benchmark)) and **tiles per device** (for `gpu+cpu` how the tiles were shared). *device not available* means the GPU or NPU was missing and the CPU did the work.
+- **Table per setting:** time, tiles per second, speed compared with the CPU, **same events** (share of equal rows of the CSV written by the `write` step, compared with the CPU), **usage** (with *Measure CPU, GPU and RAM usage*: mean CPU, GPU and RAM while the workflow ran, as in [Benchmark](#benchmark)) and **tiles per device** (for `gpu+cpu` how the tiles were shared). *device not available* means the GPU or NPU was missing and the CPU did the work.
 - **Frames:** time to build a frame and its tiles. **Model alone:** the model on each device, as in [Benchmark](#benchmark).
 - **Steps of the workflow:** threads, items and time per step for each setting.
 - **Measured on:** the computer and the recording.
