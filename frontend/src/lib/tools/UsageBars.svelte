@@ -33,8 +33,11 @@
       text: usage?.ram_process_mb ? `${Math.round(usage.ram_process_mb.mean).toLocaleString()} MB` : '–',
       title: usage?.ram_process_mb
         ? `memory of openNVE: mean ${Math.round(usage.ram_process_mb.mean)} MB, max ${Math.round(usage.ram_process_mb.max)} MB` +
-          (usage.ram_system ? `; whole computer: ${mean('ram_system')} % of ${Math.round(usage.ram_total_mb / 1024)} GB in use` : '')
-        : 'not measured',
+          (usage.ram_system ? `; whole computer: ${mean('ram_system')} % of ${Math.round(usage.ram_total_mb / 1024)} GB in use` : '') +
+          (usage.psutil === false ? ' (without psutil: on macOS the peak; pip install psutil for more)' : '')
+        : usage?.psutil === false
+          ? 'not measured: install psutil (pip install psutil) in the environment of NeuroFlow'
+          : 'not measured',
       color: 'bg-emerald-400',
     },
   ]);
