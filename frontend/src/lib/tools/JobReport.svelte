@@ -2,6 +2,7 @@
   import { ChevronDown, CircleAlert, CircleCheck, Cpu, Plus, Radio, Replace } from '@lucide/svelte';
   import { toolsApi, type Job } from '../api';
   import EvaluationReport from './EvaluationReport.svelte';
+  import UsageBars from './UsageBars.svelte';
 
   let { job, agents, onagents }: { job: Job; agents: string[]; onagents?: () => void } = $props();
 
@@ -231,6 +232,7 @@
         <th class="pb-1.5 text-right font-medium">inputs / s</th>
         <th class="pb-1.5 text-right font-medium">Agreement</th>
         <th class="pb-1.5 text-right font-medium">Load</th>
+        <th class="pb-1.5 font-medium" title="mean usage while the inputs ran">Usage</th>
       </tr>
     </thead>
     <tbody>
@@ -238,7 +240,7 @@
         <tr class={['border-t border-ink-800 align-top', r.shares ? 'bg-ink-900/40' : '']}>
           <td class="py-2 font-mono whitespace-nowrap uppercase text-ink-200">{r.requested}</td>
           {#if r.error}
-            <td colspan="5" class="py-2 text-rose-400">{r.error}</td>
+            <td colspan="6" class="py-2 text-rose-400">{r.error}</td>
           {:else}
             <td class="py-2 text-ink-300">
               <span class="whitespace-nowrap">{r.device}</span>
@@ -264,12 +266,16 @@
             <td class="py-2 whitespace-nowrap text-right font-mono text-ink-200">{Math.round(r.inputs_per_second).toLocaleString()}</td>
             <td class="py-2 whitespace-nowrap text-right font-mono text-ink-200">{percent(r.agreement, 2)}</td>
             <td class="py-2 whitespace-nowrap text-right font-mono text-ink-400">{Math.round(r.load_ms)} ms</td>
+            <td class="py-2"><UsageBars usage={r.usage} /></td>
           {/if}
         </tr>
       {/each}
     </tbody>
   </table>
-  <p class="mt-2 text-xs text-ink-500">{results[0]?.inputs} inputs; agreement: equal classes compared with {results[0]?.requested?.toUpperCase()}.</p>
+  <p class="mt-2 text-xs text-ink-500">
+    {results[0]?.inputs} inputs; agreement: equal classes compared with {results[0]?.requested?.toUpperCase()}.
+    {#if results.some((r) => r.usage)}Usage: mean load of all CPU cores by openNVE, of the GPU, and the memory of openNVE (hover for maxima and the whole computer).{/if}
+  </p>
   {#if report.system?.short}
     <details class="group mt-3 rounded-lg border border-ink-800 bg-ink-900/40 px-3 py-2 text-xs">
       <summary class="flex cursor-pointer list-none items-center gap-2 text-ink-400">
@@ -329,6 +335,7 @@
             <th class="pb-1.5 text-right font-medium">Tiles / s</th>
             <th class="pb-1.5 text-right font-medium">Speed</th>
             <th class="pb-1.5 text-right font-medium">Same events</th>
+            <th class="pb-1.5 font-medium" title="mean usage while the workflow ran">Usage</th>
             <th class="pb-1.5 font-medium">Tiles per device</th>
           </tr>
         </thead>
@@ -349,6 +356,7 @@
               <td class="py-2 text-right font-mono whitespace-nowrap text-ink-200">{Math.round(r.tiles_per_second ?? 0).toLocaleString()}</td>
               <td class={['py-2 text-right font-mono whitespace-nowrap', (r.speedup ?? 0) > 1.05 ? 'text-emerald-400' : (r.speedup ?? 1) < 0.95 ? 'text-rose-400' : 'text-ink-200']}>{(r.speedup ?? 0).toFixed(2)}×</td>
               <td class="py-2 text-right font-mono whitespace-nowrap text-ink-200">{r.same_events == null ? '–' : `${(r.same_events * 100).toFixed(2)} %`}</td>
+              <td class="py-2"><UsageBars usage={r.usage} compact /></td>
               <td class="py-2 text-ink-300">
                 <div class="flex h-1.5 w-40 overflow-hidden rounded-full bg-ink-800">
                   {#each devices as [name, count], index (name)}
@@ -396,6 +404,7 @@
                   <th class="font-medium">Device</th><th class="font-medium">Runs on</th>
                   <th class="text-right font-medium">ms / input</th><th class="text-right font-medium">inputs / s</th>
                   <th class="text-right font-medium">Agreement</th>
+                  <th class="font-medium">Usage</th>
                 </tr>
               </thead>
               <tbody>
@@ -403,12 +412,13 @@
                   <tr class="border-t border-ink-800">
                     <td class="py-1 font-mono uppercase text-ink-200">{m.requested}</td>
                     {#if m.error}
-                      <td colspan="4" class="py-1 text-rose-400">{m.error}</td>
+                      <td colspan="5" class="py-1 text-rose-400">{m.error}</td>
                     {:else}
                       <td class="py-1 text-ink-300">{m.device}</td>
                       <td class="py-1 text-right font-mono text-ink-200">{m.ms_per_input.toFixed(2)}</td>
                       <td class="py-1 text-right font-mono text-ink-200">{Math.round(m.inputs_per_second).toLocaleString()}</td>
                       <td class="py-1 text-right font-mono text-ink-200">{percent(m.agreement, 2)}</td>
+                      <td class="py-1"><UsageBars usage={m.usage} compact /></td>
                     {/if}
                   </tr>
                 {/each}
