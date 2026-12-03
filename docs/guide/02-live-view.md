@@ -8,6 +8,7 @@ Shows the events of a camera or a recording as images, with the tile grid and th
 
 - **Recording:** choose a `.h5` or `.raw` file of the project in the list, or type its path below. **Loop** starts it again at the end, **Speed** plays it slower or faster than real time.
 - **Camera:** connected cameras and the cameras of `cameras.json`. The arrows search again after you plug a camera in. A camera of `cameras.json` uses its driver settings from there (see [Configuration](configuration.md#cameras)).
+- **Second camera:** another camera of `cameras.json`, shown beside the first, see [Two cameras](#two-cameras).
 
 ## Display
 
@@ -60,6 +61,33 @@ This is the same as the `label_events` step of a workflow with `only_labeled`, l
 An existing file is never overwritten. Only cameras are recorded; a recording is a file already.
 
 ![Recording a camera](../live-recording.png)
+
+## Two cameras
+
+Choose the first camera, then a **Second camera** (both from `cameras.json`) and press **Start**. The view opens both and shows their windows of the same time next to each other — **Side by side** or **Stacked** (changes at once). Each part is labelled with the camera, its sync role and its events; frame, agent and overlays apply to both.
+
+![Two cameras](../live-two-cameras.png)
+
+**Synchronized with the sync cable.** One camera sends its clock on the sync output (*primary*), the other takes it from the sync input (*secondary*). Set this in `cameras.json` with `"clock"`:
+
+```json
+{
+    "cameras": [
+        {"name": "left",  "model": "SE1-S4", "serial": "05110634", "settings": {"clock": "internal_with_output_enabled"}},
+        {"name": "right", "model": "SE1-S4", "serial": "05110636", "settings": {"clock": "external"}}
+    ]
+}
+```
+
+The form shows the roles: **Synchronized clocks** if one is primary and the other secondary. The secondary is opened first and the primary a second later, so that the secondary listens when the clock starts. The images of both cameras then belong to exactly the same time window, and the chip **synchronized** appears at the top.
+
+**Without sync:** each camera has its own clock. The images are still shown side by side (by the time of their windows, or as they arrive if the clocks are more than a second apart) and the chip says **own clocks**: they are not taken at exactly the same moment.
+
+- A camera without events (covered, nothing moves) is shown black, the other one keeps running.
+- **Record** writes one file per camera with the same time base: `data/recordings/left_<date>_<time>.h5` and `right_…`; a name you type gets the camera name appended (`stereo` → `stereo_left.h5`, `stereo_right.h5`). *Target pixels only* works per camera. The attributes of each file name the cameras and whether they were synchronized.
+- The numbers at the bottom are for both cameras together (events, model time).
+
+> Check the sync once: with a correct cable the windows stay paired over minutes. If the chip shows *own clocks* although the roles are set, the secondary gets no clock signal (cable, connector).
 
 ## The numbers at the bottom
 

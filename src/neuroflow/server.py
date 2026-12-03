@@ -281,7 +281,10 @@ def create_app(project: Project) -> FastAPI:
             error = None
         except Exception as problem:  # no driver, no permissions, ...
             connected, error = [], str(problem)
-        configured = [{"name": c.name, "model": c.model.id, "serial": c.serial} for c in configs]
+        from .live import clock_role
+
+        # role: sync primary / secondary from "clock" (several cameras in the live view)
+        configured = [{"name": c.name, "model": c.model.id, "serial": c.serial, "role": clock_role(c)} for c in configs]
         return {"connected": connected, "configured": configured, "error": error}
 
     # ------------------------------------------------------------------ live view
