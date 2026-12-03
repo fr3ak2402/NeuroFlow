@@ -358,7 +358,7 @@
             <label class="flex items-center gap-2 text-sm text-ink-300">
               Speed
               <select class="field w-20 py-1" bind:value={speed}>
-                {#each [0.25, 0.5, 1, 2, 4, 8] as value}<option {value}>{value}×</option>{/each}
+                {#each [0.1, 0.25, 0.5, 1, 2, 4, 8] as value}<option {value}>{value}×</option>{/each}
               </select>
             </label>
           </div>
