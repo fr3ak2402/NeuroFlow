@@ -175,10 +175,16 @@ def workflow_benchmark(request: dict) -> int:
 
     root = pathlib.Path(request["root"])
     output = pathlib.Path(params.get("output") or "output")
+    import inspect
+
+    extra = {}
+    if "usage" in inspect.signature(opennve.benchmark_workflow).parameters:  # openNVE with usage measurement
+        extra["usage"] = not params.get("skip_usage")
     report_data = opennve.benchmark_workflow(
         request["files"]["workflows"], params["workflow"], settings=settings or None, recording=params.get("recording"),
         precision=params.get("precision", "fp16"), cpus=params.get("cpus"), blocks=10 if params.get("quick") else None,
         model=not params.get("skip_model"), output=output if output.is_absolute() else root / output, say=progress,
+        **extra,
     )
     report_data.pop("system", None)  # replaced by the summary
     try:

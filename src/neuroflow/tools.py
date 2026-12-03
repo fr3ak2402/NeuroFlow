@@ -145,6 +145,8 @@ TOOLS: list[dict[str, typing.Any]] = [
             {"name": "quick", "label": "Quick run (first 10 blocks)", "type": "bool", "default": False, "flag": "--quick"},
             {"name": "skip_model", "label": "Skip the frame and model measurements", "type": "bool", "default": False,
              "flag": "--skip-model", "advanced": True},
+            {"name": "skip_usage", "label": "Do not measure CPU, GPU and RAM usage", "type": "bool", "default": False,
+             "flag": "--skip-usage", "advanced": True, "help": "for a comparison without the measurement (it costs almost nothing)"},
             {"name": "cpus", "label": "CPU cores", "type": "int", "flag": "--cpus", "placeholder": "all", "advanced": True},
             {"name": "output", "label": "Output folder", "type": "text", "default": "output", "flag": "--output", "advanced": True,
              "help": "benchmark_<date>_<time>/ with the files of each setting and benchmark.json"},
