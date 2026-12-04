@@ -15,6 +15,8 @@ The project name at the bottom of the navigation shows its full path when you po
 
 ## Settings
 
+![Settings: the computer](../settings.png)
+
 The gear at the bottom left opens the settings, with a menu on the left:
 
 - **Appearance:** light, dark, or *system* (follows the operating system).
