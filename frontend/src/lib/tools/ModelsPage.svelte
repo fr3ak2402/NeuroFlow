@@ -1,5 +1,7 @@
 <script lang="ts">
-  import HelpLink from '../help/HelpLink.svelte';
+  import PageHeader from '../ui/PageHeader.svelte';
+  import Tabs from '../ui/Tabs.svelte';
+  import { MODEL_TABS } from '../ui/sections';
   import { onMount, tick } from 'svelte';
   import {
     ArrowRightLeft,
@@ -276,17 +278,14 @@
 </script>
 
 <div class="flex h-full flex-col">
-  <header class="flex items-center gap-4 border-b border-ink-800 px-6 py-4">
-    <div>
-      <h1 class="flex items-center gap-1.5 text-lg font-semibold tracking-tight">Models <HelpLink topic="models" section={helpSection} /></h1>
-      <p class="text-sm text-ink-400">Quantize, transfer, benchmark and evaluate the agents' networks with openNVE.</p>
-    </div>
-    {#if running}
-      <span class="chip ml-auto border-accent-500/40 text-accent-400">
-        <LoaderCircle class="size-3.5 animate-spin" />{running} running
-      </span>
-    {/if}
-  </header>
+  <PageHeader title="Models" help="models" section={helpSection} subtitle="Quantize, transfer, benchmark and evaluate the agents' networks.">
+    {#snippet tabs()}<Tabs items={[...MODEL_TABS]} active="models" />{/snippet}
+    {#snippet actions()}
+      {#if running}
+        <span class="chip border-accent-500/40 text-accent-400"><LoaderCircle class="size-3.5 animate-spin" />{running} running</span>
+      {/if}
+    {/snippet}
+  </PageHeader>
 
   <div class="flex min-h-0 flex-1">
     <!-- the tool and its settings -->

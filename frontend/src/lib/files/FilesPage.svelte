@@ -1,5 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import PageHeader from '../ui/PageHeader.svelte';
+  import Tabs from '../ui/Tabs.svelte';
+  import { FILE_TABS } from '../ui/sections';
   import {
     ChevronRight,
     CircleAlert,
@@ -21,7 +24,6 @@
     X,
   } from '@lucide/svelte';
   import { filesApi, rawUrl, uploadFile, type FileEntry, type TrashEntry } from '../api';
-  import HelpLink from '../help/HelpLink.svelte';
   import FilePreview from './FilePreview.svelte';
   import { fileIcon, fileKinds, humanSize, when } from './kinds';
 
@@ -288,12 +290,9 @@
 </script>
 
 <div class="flex h-full flex-col">
-  <header class="flex items-center gap-4 border-b border-ink-800 px-6 py-4">
-    <div>
-      <h1 class="flex items-center gap-1.5 text-lg font-semibold tracking-tight">Files <HelpLink topic="files" /></h1>
-      <p class="text-sm text-ink-400">Recordings, configuration, models and outputs of the project.</p>
-    </div>
-    <div class="ml-auto flex items-center gap-2">
+  <PageHeader title="Files" help="files" subtitle="Recordings, configuration, models and outputs of the project.">
+    {#snippet tabs()}<Tabs items={[...FILE_TABS]} active="files" />{/snippet}
+    {#snippet actions()}
       <label class="btn-ghost cursor-pointer" title="Upload a folder with its content">
         <FolderInput class="size-4" />Upload folder
         <input type="file" class="hidden" multiple webkitdirectory onchange={choose} />
@@ -302,8 +301,8 @@
         <Upload class="size-4" />Upload files
         <input type="file" class="hidden" multiple onchange={choose} />
       </label>
-    </div>
-  </header>
+    {/snippet}
+  </PageHeader>
 
   <div class="flex min-h-0 flex-1">
     <!-- places -->

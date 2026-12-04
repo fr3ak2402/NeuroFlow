@@ -11,20 +11,20 @@ Neuromorphic processing workflows: a user interface for [openNVE](https://github
   - Camera driver settings follow the chosen camera model.
   - Agents can be tested (load the model and run it once: device, input and output shapes, times) and opened in the live view.
   - Any configuration can also be edited as JSON.
-- **Models:** run openNVE's model tools from forms, as background jobs with a live log, a progress bar and a report.
+- **Models** (tabs Tools, Compare, Networks): run openNVE's model tools from forms, as background jobs with a live log, a progress bar and a report.
   - **Quantize:** int8 TensorFlow Lite model of an agent, calibrated with recordings or trained with the int8 rounding (QAT, with target share and weight). The report shows the agreement with the float model, the IoU per target class, the size and, for QAT, the training per epoch. The quantized model can be added as a new agent or replace the agent's model with one click.
   - **Transfer weights:** copy trained weights (`.weights.h5`, `.h5`, `.keras`) into another network such as `UNet` and compare the outputs.
   - **Benchmark:** CPU, GPU and NPU of an agent: time per input and equal results. *CPU + GPU at the same time* shares the inputs between both, as a workflow with `"device": ["gpu", "cpu"]` does; the report shows the split and whether it beats the best single device (needs openNVE with combined benchmarks).
   - **Workflow benchmark:** a workflow once per device setting (`cpu`, `gpu`, `gpu+cpu`, `npu`, `npu+cpu`): time, tiles per second, same events as the CPU, tiles per device, the fastest setting; frames and the model alone (`opennve benchmark-workflow`, needs openNVE 1.3).
-  - **Compare benchmarks** (own page): saved benchmarks of several computers side by side — chart per device or setting, all numbers, the computers; keep, download and import benchmarks.
+  - **Compare benchmarks** (tab Compare): saved benchmarks of several computers side by side — chart per device or setting, all numbers, the computers; keep, download and import benchmarks.
   - **Evaluate:** the events a workflow found (CSV) against a labeled recording (`.h5` with labels), event by event: true / false positives, false negatives, true negatives, precision, recall, F1, IoU, per label, over time and where on the sensor (`opennve evaluate`, needs openNVE 1.3).
   - **Check configuration:** validate the configuration files and load the agents' models.
   - Each form shows the equivalent `opennve` command. Jobs run in their own process (cancel stops them) and are kept in `.neuroflow/jobs/` of the project.
-- **Networks:** the layers of a model as a graph (Keras, also subclassed models such as `UNet` with their skip connections; TensorFlow Lite with int8 quantization; weight files): configuration, inputs and outputs of each layer, weights and biases with statistics, histogram, bars and filter heatmaps (needs openNVE with `inspect_network`).
-- **Files:** the files of the project folder (recordings, configuration, models, outputs): browse, search, upload files and folders (drag and drop, streamed, with progress), download, rename, move, delete into a trash with restore; preview of recordings (length, sensor), CSV tables, JSON, text, images, with links to the live view, Networks and Config.
-- **Project:** the configuration files and the recordings of the project folder.
+- **Networks** (Models → Networks): the layers of a model as a graph (Keras, also subclassed models such as `UNet` with their skip connections; TensorFlow Lite with int8 quantization; weight files): configuration, inputs and outputs of each layer, weights and biases with statistics, histogram, bars and filter heatmaps (needs openNVE with `inspect_network`).
+- **Files** (tabs Browse, Project): the files of the project folder (recordings, configuration, models, outputs): browse, search, upload files and folders (drag and drop, streamed, with progress), download, rename, move, delete into a trash with restore; preview of recordings (length, sensor), CSV tables, JSON, text, images, with links to the live view, Networks and Config.
+- **Project** (Files → Project): the configuration files and the recordings of the project folder.
 - **Help** (bottom left): a guide to every page, field and tool, with search (`Ctrl+K`). The **?** next to each page title opens its part. The guide is [`docs/guide/`](docs/guide/01-getting-started.md) of this repository, built into the app.
-- **Settings** (gear at the bottom left): light, dark or system theme. Settings belong to the user, not the project. They are stored in `settings.json` in the configuration folder of the user (macOS `~/Library/Application Support/NeuroFlow`, Windows `%APPDATA%\NeuroFlow`, Linux `~/.config/neuroflow`).
+- **Settings** (gear at the bottom left): appearance (light, dark or system theme), versions and the computer. Settings belong to the user, not the project. They are stored in `settings.json` in the configuration folder of the user (macOS `~/Library/Application Support/NeuroFlow`, Windows `%APPDATA%\NeuroFlow`, Linux `~/.config/neuroflow`).
 
 ![Live view with an agent](docs/live-view.png)
 ![Workflow editor](docs/workflow-editor.png)

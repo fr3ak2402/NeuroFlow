@@ -1,5 +1,5 @@
 <script lang="ts">
-  import HelpLink from '../help/HelpLink.svelte';
+  import PageHeader from '../ui/PageHeader.svelte';
   import { onMount, tick } from 'svelte';
   import { SvelteFlowProvider, type Edge } from '@xyflow/svelte';
   import { CircleStop, Maximize2, Play, Plus, Save, Trash2, TriangleAlert, Workflow } from '@lucide/svelte';
@@ -280,13 +280,8 @@
 </script>
 
 <div class="flex h-full flex-col">
-  <header class="flex items-center gap-3 border-b border-ink-800 px-6 py-3">
-    <div class="mr-2">
-      <h1 class="flex items-center gap-1.5 text-lg font-semibold tracking-tight">Workflows <HelpLink topic="workflows" /></h1>
-      <p class="font-mono text-xs text-ink-400">{path}</p>
-    </div>
-
-    <div class="ml-auto flex items-center gap-2">
+  <PageHeader title="Workflows" help="workflows" subtitle={path} mono>
+    {#snippet actions()}
       {#if notice}<span class="text-xs text-emerald-300">{notice}</span>{/if}
       {#if dirty}<span class="chip border-amber-500/30 text-amber-300">unsaved</span>{/if}
       <button class="btn-ghost" disabled={saving || !dirty} onclick={save} title="Ctrl+S"><Save class="size-4" />Save</button>
@@ -297,8 +292,8 @@
           <Play class="size-4" />Run
         </button>
       {/if}
-    </div>
-  </header>
+    {/snippet}
+  </PageHeader>
 
   <div class="flex min-h-0 flex-1">
     <!-- workflows and steps -->

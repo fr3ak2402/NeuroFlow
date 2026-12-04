@@ -1,6 +1,6 @@
 # Networks
 
-**Networks** shows what is inside a model: its layers as a graph, like a workflow, and for each layer its configuration, weights and biases.
+**Networks** (Models → Networks) shows what is inside a model: its layers as a graph, like a workflow, and for each layer its configuration, weights and biases.
 
 ![A convolution of the U-Net with its filters](../networks.png)
 

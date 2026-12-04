@@ -1,8 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import PageHeader from '../ui/PageHeader.svelte';
+  import Tabs from '../ui/Tabs.svelte';
+  import { MODEL_TABS } from '../ui/sections';
   import { Download, FileUp, Pencil, Pin, RefreshCw, Star, TriangleAlert, X } from '@lucide/svelte';
   import { benchmarksApi, uploadFile, type Benchmark, type BenchmarkMetric } from '../api';
-  import HelpLink from '../help/HelpLink.svelte';
 
   const COLORS = ['#7c83f7', '#f59e0b', '#10b981', '#ef4444', '#06b6d4', '#a855f7', '#84cc16', '#ec4899'];
   const ORDER = ['cpu', 'gpu', 'npu', 'cpu+gpu', 'gpu+cpu', 'npu+cpu', 'cpu+npu'];
@@ -177,17 +179,14 @@
 </script>
 
 <div class="flex h-full flex-col">
-  <header class="flex items-center gap-4 border-b border-ink-800 px-6 py-4">
-    <div>
-      <h1 class="flex items-center gap-1.5 text-lg font-semibold tracking-tight">Compare benchmarks <HelpLink topic="models" section="compare-benchmarks" /></h1>
-      <p class="text-sm text-ink-400">Saved benchmarks side by side: computers, devices, models and settings.</p>
-    </div>
-    <div class="ml-auto flex items-center gap-2">
+  <PageHeader title="Models" help="models" section="compare-benchmarks" subtitle="Saved benchmarks side by side: computers, devices, models and settings.">
+    {#snippet tabs()}<Tabs items={[...MODEL_TABS]} active="compare" />{/snippet}
+    {#snippet actions()}
       <input bind:this={fileInput} type="file" accept=".json,application/json" multiple class="hidden" onchange={(e) => importFiles((e.target as HTMLInputElement).files)} />
       <button class="btn-ghost" title="import benchmarks of another computer (JSON files) into benchmarks/" onclick={() => fileInput?.click()}><FileUp class="size-4" />Import</button>
-      <button class="btn-ghost" title="reload" onclick={load}><RefreshCw class={['size-4', loading && 'animate-spin']} /></button>
-    </div>
-  </header>
+      <button class="btn-ghost" title="reload" aria-label="reload" onclick={load}><RefreshCw class={['size-4', loading && 'animate-spin']} /></button>
+    {/snippet}
+  </PageHeader>
 
   <div class="flex min-h-0 flex-1">
     <!-- the benchmarks to choose -->
