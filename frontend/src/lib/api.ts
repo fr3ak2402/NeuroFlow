@@ -299,6 +299,7 @@ export interface CompilerInfo {
   python: string | null;
   version: string | null;
   error: string | null;
+  tried?: string[];
 }
 
 export interface CompileStatus {

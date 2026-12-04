@@ -1,8 +1,9 @@
 <script lang="ts">
   import SystemInfo from './SystemInfo.svelte';
   import { onMount } from 'svelte';
-  import { Cpu, Info as InfoIcon, Monitor, Moon, Palette, Puzzle, Sun, X } from '@lucide/svelte';
+  import { Cpu, Info as InfoIcon, Microchip, Monitor, Moon, Palette, Puzzle, Sun, X } from '@lucide/svelte';
   import PluginsInfo from './PluginsInfo.svelte';
+  import CompilersInfo from './CompilersInfo.svelte';
   import { api, type Info } from './api';
   import { setTheme, theme, type ThemeChoice } from './theme.svelte';
 
@@ -15,6 +16,7 @@
     { id: 'about', title: 'About', icon: InfoIcon },
     { id: 'computer', title: 'Computer', icon: Cpu },
     { id: 'plugins', title: 'Plugins', icon: Puzzle },
+    { id: 'compilers', title: 'Compilers', icon: Microchip },
   ] as const;
   let section = $state<(typeof sections)[number]['id']>('appearance');
   let problem = $state<string | null>(null);
@@ -126,6 +128,8 @@
           </dl>
         {:else if section === 'plugins'}
           <PluginsInfo />
+        {:else if section === 'compilers'}
+          <CompilersInfo />
         {:else}
           <p class="mb-4 text-sm text-ink-400">The computer as openNVE sees it; the same as <span class="font-mono">opennve system</span>.</p>
           <SystemInfo />
