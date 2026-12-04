@@ -1,6 +1,5 @@
 <script lang="ts">
   import HelpLink from './help/HelpLink.svelte';
-  import SystemInfo from './SystemInfo.svelte';
   import { FileJson, FileVideo, RefreshCw, TriangleAlert } from '@lucide/svelte';
   import type { Info, ProjectInfo } from './api';
 
@@ -84,17 +83,5 @@
       {/if}
     </section>
 
-    <section class="card p-5 xl:col-span-2">
-      <div class="label mb-4">System</div>
-      <dl class="grid grid-cols-2 gap-4 text-sm md:grid-cols-4">
-        <div><dt class="text-ink-400">NeuroFlow</dt><dd class="font-mono">{info?.neuroflow ?? '–'}</dd></div>
-        <div><dt class="text-ink-400">openNVE</dt><dd class="font-mono">{info?.opennve ?? '–'}</dd></div>
-        <div><dt class="text-ink-400">Python</dt><dd class="font-mono">{info?.python ?? '–'}</dd></div>
-        <div><dt class="text-ink-400">Platform</dt><dd class="truncate font-mono" title={info?.platform}>{info?.platform ?? '–'}</dd></div>
-      </dl>
-      <div class="mt-5 border-t border-ink-800 pt-4">
-        <SystemInfo />
-      </div>
-    </section>
   </div>
 </div>
