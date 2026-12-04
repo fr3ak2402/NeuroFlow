@@ -17,6 +17,7 @@
     Target,
     ListChecks,
     LoaderCircle,
+    Microchip,
     Play,
     RotateCcw,
     Square,
@@ -26,11 +27,12 @@
   import { toolsApi, type Job, type JobData, type ModelFile, type ProjectInfo, type Tool } from '../api';
   import ToolField from './ToolField.svelte';
   import JobReport from './JobReport.svelte';
+  import CompileStatus from './CompileStatus.svelte';
   import Toggle from '../ui/Toggle.svelte';
 
   let { project, onsaved }: { project: ProjectInfo | null; onsaved?: () => void } = $props();
 
-  const icons: Record<string, typeof Binary> = { quantize: Binary, transfer: ArrowRightLeft, benchmark: Gauge, 'workflow-benchmark': Timer, evaluate: Target, check: ListChecks };
+  const icons: Record<string, typeof Binary> = { quantize: Binary, compile: Microchip, transfer: ArrowRightLeft, benchmark: Gauge, 'workflow-benchmark': Timer, evaluate: Target, check: ListChecks };
   const STORE = 'neuroflow.tools';
 
   let tools = $state<Tool[]>([]);
@@ -41,6 +43,7 @@
   let command = $state<{ command: string | null; error: string | null }>({ command: null, error: null });
   let copied = $state(false);
   let starting = $state(false);
+  let compileBlocked = $state(false);
   let problem = $state<string | null>(null);
 
   let jobs = $state<Job[]>([]);
@@ -53,7 +56,7 @@
 
   const tool = $derived(tools.find((t) => t.id === toolId));
   // the part of the guide for the chosen tool
-  const helpSection = $derived(({ quantize: 'quantize', transfer: 'transfer-weights', benchmark: 'benchmark', 'workflow-benchmark': 'workflow-benchmark', evaluate: 'evaluate', check: 'check-configuration' } as Record<string, string>)[toolId] ?? '');
+  const helpSection = $derived(({ quantize: 'quantize', compile: 'compile', transfer: 'transfer-weights', benchmark: 'benchmark', 'workflow-benchmark': 'workflow-benchmark', evaluate: 'evaluate', check: 'check-configuration' } as Record<string, string>)[toolId] ?? '');
   const params = $derived(values[toolId] ?? {});
   const fields = $derived(tool?.fields.filter((f) => visible(f.show_if, params)) ?? []);
   const basic = $derived(fields.filter((f) => !f.advanced));
@@ -68,7 +71,11 @@
   function visible(condition: Record<string, unknown> | undefined, p: Record<string, any>) {
     for (const [name, wanted] of Object.entries(condition ?? {})) {
       const value = p[name] ?? tool?.fields.find((f) => f.name === name)?.default;
-      if (wanted === '*' ? value == null || value === '' || (Array.isArray(value) && !value.length) : value !== wanted) return false;
+      if (wanted === '*') {
+        if (value == null || value === '' || (Array.isArray(value) && !value.length)) return false;
+      } else if (Array.isArray(wanted)) {
+        if (!wanted.includes(value)) return false;
+      } else if (value !== wanted) return false;
     }
     return true;
   }
@@ -278,7 +285,7 @@
 </script>
 
 <div class="flex h-full flex-col">
-  <PageHeader title="Models" help="models" section={helpSection} subtitle="Quantize, transfer, benchmark and evaluate the agents' networks.">
+  <PageHeader title="Models" help="models" section={helpSection} subtitle="Quantize, compile, transfer, benchmark and evaluate the agents' networks.">
     {#snippet tabs()}<Tabs items={[...MODEL_TABS]} active="models" />{/snippet}
     {#snippet actions()}
       {#if running}
@@ -313,6 +320,7 @@
           <p class="-mt-1 text-xs leading-relaxed text-ink-400">
             {tool.summary}. <a class="text-accent-400 hover:underline" href={`#/help/models/${helpSection}`}>What to enter</a>
           </p>
+          {#if toolId === 'compile'}<CompileStatus target={params.target ?? 'hailo8l'} bind:blocked={compileBlocked} />{/if}
           <section class="flex flex-col gap-4">
             {#each basic as field (field.name)}
               <ToolField
@@ -367,7 +375,7 @@
           <p class="text-xs text-ink-500">{command.error}</p>
         {/if}
         {#if problem}<p class="text-sm text-rose-400">{problem}</p>{/if}
-        <button class="btn-primary" disabled={starting || !command.command} onclick={start}>
+        <button class="btn-primary" disabled={starting || !command.command || (toolId === 'compile' && compileBlocked)} onclick={start}>
           {#if starting}<LoaderCircle class="size-4 animate-spin" />{:else}<Play class="size-4" />{/if}
           Start {tool?.title.toLowerCase() ?? ''}
         </button>
@@ -490,6 +498,7 @@
               <div class="flex items-center gap-1.5 text-sm text-ink-100">
                 <span class="truncate">{title(job.tool)}</span>
                 {#if job.tool === 'quantize' && job.params.qat}<span class="rounded bg-accent-500/15 px-1 text-[10px] font-medium text-accent-400">QAT</span>{/if}
+                {#if job.tool === 'compile' && job.params.target}<span class="rounded bg-accent-500/15 px-1 text-[10px] font-medium text-accent-400">{job.params.target}</span>{/if}
               </div>
               <div class="truncate text-xs text-ink-500">{subject(job)}</div>
               {#if job.state === 'running'}

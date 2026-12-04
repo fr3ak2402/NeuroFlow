@@ -140,7 +140,7 @@
       </datalist>
     {:else if field.type === 'choice'}
       <select {id} class="field" bind:value>
-        {#each field.choices ?? [] as option (option)}<option value={option}>{option}</option>{/each}
+        {#each field.choices ?? [] as option (option)}<option value={option}>{field.labels?.[option] ?? option}</option>{/each}
       </select>
     {:else if field.type === 'choices'}
       <div class="flex flex-wrap gap-1 rounded-lg border border-ink-700 bg-ink-900 p-1">

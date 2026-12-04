@@ -33,6 +33,35 @@ Makes an **int8 TensorFlow Lite model** (`.tflite`) of an agent's model: four ti
 
 **Add agent “…”** adds a copy of the agent with the new model to `agents.json`; **Use in “…”** replaces the model of the agent. **Try it in the live view** compares it with the original right away.
 
+## Compile
+
+Makes a model for an **accelerator board**: a `.hef` for **Hailo** (Raspberry Pi AI Kit and AI HAT+) or an `.xmodel` for the **DPU of AMD Kria boards** (KV260, KR260). The vendor's compiler quantizes the agent's float model to 8 bit with inputs of your recordings and compiles it for the chip; NeuroFlow then compares the quantized model with the float model, as for *Quantize*.
+
+![Compile for Hailo](../compile.png)
+
+**Only on Linux x86_64.** The compilers exist only for Linux on an Intel / AMD PC, not for macOS or Windows. On a Mac the form says so and *Start* stays off: run NeuroFlow on a Linux PC, or copy the command line at the bottom of the form and run it there. Each compiler needs a Python of its own (not the Python of NeuroFlow):
+
+- **Hailo:** the Hailo Dataflow Compiler (free account at the Hailo Developer Zone) in its own virtual environment, for instance `~/hailo-dfc`. Version 3.x compiles for Hailo-8 / 8L, 5.x for Hailo-10H / 15.
+- **Kria:** Vitis AI 3.5 with TensorFlow 2 (the `vitis-ai-tensorflow2` conda environment); NeuroFlow finds it in `/opt/vitis_ai` by itself.
+
+The box above the form shows which compilers NeuroFlow found and where (the arrows search again).
+
+| Field | What to enter |
+|---|---|
+| **Agent** | the agent whose model is compiled; a float model (`.keras`, `.h5`, SavedModel or a float `.tflite`) |
+| **Target** | the chip: Hailo-8L (AI Kit, AI HAT+ 13 TOPS), Hailo-8 (AI HAT+ 26 TOPS), Hailo-10H (AI HAT+ 2), Hailo-15, or the Kria DPU |
+| **Recordings** | typical recordings, ideally the training data, for the calibration |
+| **Frame** | empty: the agent's frame configuration |
+| **Output** | empty: `<model>_<target>.hef` / `.xmodel` next to the model |
+| **Python of the compiler** | empty: found by itself (the box above); else the Python of the Dataflow Compiler or of Vitis AI, for instance `~/hailo-dfc/bin/python` |
+| **Inputs / Comparison inputs** | empty: 500 / 200 |
+
+*Advanced* holds the optimization and compression level of the Hailo compiler (levels above 1 want a GPU), the `arch.json` of another DPU (default: the KV260's, also right for the KR260), a folder to keep the intermediate files, and the sampling of the recordings.
+
+**The report** shows the agreement with the float model, the target classes, the size, the chip and compiler, and notes. For the **Kria DPU** read the notes: the final softmax is left out of the model (set `"activation": "softmax"` in the agent's *Prediction*), and LeakyReLU layers with a slope other than 0.1 run on the CPU and split the model; the plugin runs models with exactly one DPU part (*DPU subgraphs* in the report).
+
+**Add agent “…”** adds a copy of the agent with the compiled model (without its device and backend: the plugin chooses them). Copy the model and the agent to the board, where the openNVE plugin **hailo** or **vitis** runs it ([Settings → Plugins](project-and-settings.md#settings)).
+
 ## Transfer weights
 
 Copies **trained weights** into a network of the same layers and saves a complete model. Use it when you only have weights (for instance `unet_tiled.weights.h5`) or a model that loads only with an old Keras or Python version.

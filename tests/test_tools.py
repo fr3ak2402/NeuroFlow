@@ -31,7 +31,7 @@ def _finished(client, job_id, timeout=60.0):
 
 def test_tool_list_and_command(client):
     ids = [item["id"] for item in client.get("/api/tools").json()]
-    assert ids == ["quantize", "transfer", "benchmark", "workflow-benchmark", "evaluate", "check"]
+    assert ids == ["quantize", "compile", "transfer", "benchmark", "workflow-benchmark", "evaluate", "check"]
     answer = client.post("/api/tools/command", json={"tool": "quantize", "params": {
         "agent": "net", "data": ["data/recording.h5"], "qat": True, "epochs": 5, "target_share": 0.6, "stride": 9}}).json()
     assert answer["error"] is None
@@ -57,6 +57,34 @@ def test_tool_list_and_command(client):
     assert answer["command"] == ("opennve benchmark-workflow config/workflows.json --workflow insects --settings cpu,gpu+cpu "
                                  "--recording data/recording.h5 --quick"), answer
     assert client.post("/api/jobs", json={"tool": "nothing"}).status_code == 400
+
+
+def test_compile_command(client):
+    # the target is always passed; Hailo options only for Hailo targets, the DPU only for Kria
+    answer = client.post("/api/tools/command", json={"tool": "compile", "params": {
+        "agent": "net", "data": ["data/recording.h5"], "optimization_level": 2, "arch": "dpu/arch.json"}}).json()
+    assert answer["command"] == ("opennve compile config/agents.json --agent net --target hailo8l --data data/recording.h5 "
+                                 "--optimization-level 2 --frames config/frames.json"), answer
+    answer = client.post("/api/tools/command", json={"tool": "compile", "params": {
+        "agent": "net", "target": "kria", "data": ["data/recording.h5"], "optimization_level": 2, "arch": "dpu/arch.json",
+        "compiler_python": "/opt/vitis/bin/python"}}).json()
+    assert answer["command"] == ("opennve compile config/agents.json --agent net --target kria --data data/recording.h5 "
+                                 "--compiler-python /opt/vitis/bin/python --arch dpu/arch.json --frames config/frames.json")
+    answer = client.post("/api/tools/command", json={"tool": "compile", "params": {
+        "agent": "net", "target": "gpu", "data": ["data/recording.h5"]}}).json()
+    assert answer["command"] is None and "Target" in answer["error"]
+
+
+def test_compile_status(client, monkeypatch):
+    agents = pytest.importorskip("opennve.agents")
+    if not hasattr(agents, "compiler_status"):
+        pytest.skip("this openNVE has no opennve compile")
+    from opennve.agents import compile as compile_module
+
+    monkeypatch.setattr(compile_module, "native_platform", lambda: (False, "only on Linux x86_64"))
+    status = client.get("/api/tools/compile/status").json()
+    assert status["available"] and not status["native"] and status["reason"] == "only on Linux x86_64"
+    assert "kria" in [target["name"] for target in status["targets"]]
 
 
 def test_check_job_runs_and_is_kept(client, project):
@@ -116,6 +144,13 @@ def test_use_model(client, project):
     client.post("/api/agents/use-model", json={"agent": "net", "model": "../models/other.keras"})
     agents = json.loads((project / "config" / "agents.json").read_text())["agents"]
     assert agents[0]["model"] == "../models/other.keras"
+    # a compiled model: the plugin's backend and device, not those of the original agent
+    agents[0].update(backend="tflite", device="gpu")
+    (project / "config" / "agents.json").write_text(json.dumps({"agents": agents}))
+    client.post("/api/agents/use-model", json={"agent": "net", "model": "../models/net_hailo8l.hef", "new_name": "net_hailo8l"})
+    agents = json.loads((project / "config" / "agents.json").read_text())["agents"]
+    assert agents[-1]["model"] == "../models/net_hailo8l.hef" and "backend" not in agents[-1] and "device" not in agents[-1]
+    assert agents[0]["device"] == "gpu"
 
 
 def test_system_summary(client):

@@ -285,11 +285,29 @@ export interface ToolField {
   show_if?: Record<string, unknown>;
   placeholder?: string;
   choices?: string[];
+  labels?: Record<string, string>;
   weights?: boolean;
   multiple?: boolean;
   min?: number;
   max?: number;
   step?: number;
+}
+
+export interface CompilerInfo {
+  kind: string;
+  name: string;
+  python: string | null;
+  version: string | null;
+  error: string | null;
+}
+
+export interface CompileStatus {
+  available: boolean;
+  native: boolean;
+  reason: string;
+  targets?: { name: string; kind: string; label: string; suffix: string; boards: string }[];
+  hailo?: CompilerInfo;
+  vitis?: CompilerInfo;
 }
 
 export interface Tool {
@@ -331,6 +349,7 @@ export interface ModelFile {
 
 export const toolsApi = {
   tools: () => request<Tool[]>('GET', '/api/tools'),
+  compileStatus: () => request<CompileStatus>('GET', '/api/tools/compile/status'),
   command: (tool: string, params: Record<string, unknown>) =>
     request<{ command: string | null; error: string | null }>('POST', '/api/tools/command', { tool, params }),
   jobs: () => request<Job[]>('GET', '/api/jobs'),
