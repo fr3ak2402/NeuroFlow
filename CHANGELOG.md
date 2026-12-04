@@ -1,0 +1,46 @@
+# Changelog
+
+## [1.1.0] - unreleased
+
+### Workflows
+
+- The optional openNVE step **stereo** (two cameras) in the workflow editor, with icon and a
+  guide section *Two cameras* (needs openNVE 1.3).
+
+### Live view
+
+- Slower recording speed **0.1×** (slow motion). A window is shown when its start is due, so the
+  first window after Start or a jump appears at once; the slider reacts at once at low speeds.
+
+### Benchmarks
+
+- **CPU, GPU and RAM usage** per device and setting (column *Usage*), optional with the checkbox
+  *Measure CPU, GPU and RAM usage* (needs openNVE 1.3; without psutil a hint).
+- New page **Compare**: saved benchmarks of several computers side by side — chart per device or
+  setting, all numbers, the computers; keep, rename, download and import benchmarks
+  (`benchmarks/`).
+
+### Interface
+
+- The **Project** page without the system section; versions and computer are in the settings.
+- **Settings** with a menu on the left: Appearance, About (now also Python and platform), Computer.
+
+### Fixes
+
+- With FastAPI 0.165+ and opentelemetry-api 1.46 every request failed (500): the OpenTelemetry of
+  FastAPI is switched off.
+
+## [1.0.0] - unreleased
+
+The first version: a web interface for openNVE (window or browser).
+
+- **Live view** of a camera, two cameras (sync) or a recording, with frames, tiles and agent
+  results; slider and jumping in recordings; recording a camera to `.h5` (all events or only the
+  target pixels of the agent).
+- **Workflows:** node editor, running with statistics and log.
+- **Configuration** of cameras, frames, agents and workflows with checks.
+- **Models:** quantize, transfer weights, benchmark devices and whole workflows, evaluate against a
+  labeled recording, check the configuration.
+- **Networks:** layers, weights and biases of a model.
+- **Files:** data, configurations and outputs of the project; upload, preview, rename, trash.
+- **Help:** a guide for every page; light, dark and system theme; system information.

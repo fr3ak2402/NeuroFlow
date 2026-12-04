@@ -7,4 +7,4 @@ Live view of event cameras and recordings, and a node editor for openNVE workflo
     neuroflow path/to/project --web --host 0.0.0.0
 """
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"

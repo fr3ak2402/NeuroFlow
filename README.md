@@ -122,3 +122,7 @@ cd frontend && npm run dev         # the user interface with hot reload on http:
 | `GET`, `PUT /api/settings` | settings of the user (theme) |
 
 Interactive documentation: `/docs` on the running server.
+
+## Changelog
+
+What changed in each version: [CHANGELOG.md](CHANGELOG.md).
