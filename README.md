@@ -41,6 +41,10 @@ Neuromorphic processing workflows: a user interface for [openNVE](https://github
 
 ![Files](docs/files.png)
 
+![Compare benchmarks](docs/compare-benchmarks.png)
+
+![Settings](docs/settings.png)
+
 ## Installation
 
 NeuroFlow needs Python 3.14 and openNVE. Install openNVE first, as described in its [installation guide](https://github.com/fr3ak2402/openNVE/wiki/Installation) (it brings the camera drivers), then NeuroFlow:
