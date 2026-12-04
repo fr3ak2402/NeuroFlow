@@ -43,6 +43,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import dataclasses
+import inspect
 import json
 import pathlib
 import os
@@ -84,7 +85,12 @@ def create_app(project: Project) -> FastAPI:
         runner.stop_all()
         jobs.stop_all()
 
-    app = FastAPI(title="NeuroFlow", version=__version__, lifespan=lifespan)
+    options = {}
+    if "telemetry" in inspect.signature(FastAPI.__init__).parameters:
+        # FastAPI 0.165+ instruments every request with OpenTelemetry; NeuroFlow does not use it,
+        # and with opentelemetry-api 1.46 it fails on every request (get_logger arguments)
+        options["telemetry"] = {"tracing": False, "metrics": False, "logs": False}
+    app = FastAPI(title="NeuroFlow", version=__version__, lifespan=lifespan, **options)
     app.state.project = project
     app.state.live = live
     app.state.runner = runner
