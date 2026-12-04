@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
+  import PageHeader from '../ui/PageHeader.svelte';
   import { ArrowLeft, ArrowRight, BookOpen, Search, X } from '@lucide/svelte';
   import { search, topics } from './guide';
 
@@ -65,29 +66,27 @@
 <svelte:window {onkeydown} />
 
 <div class="flex h-full flex-col">
-  <header class="flex items-center gap-4 border-b border-ink-800 px-6 py-4">
-    <div>
-      <h1 class="text-lg font-semibold tracking-tight">Help</h1>
-      <p class="text-sm text-ink-400">How to use NeuroFlow: every page, field and tool.</p>
-    </div>
-    <label class="relative ml-auto w-80">
-      <Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-500" />
-      <input
-        bind:this={searchField}
-        bind:value={query}
-        class="field w-full pr-16 pl-9"
-        placeholder="Search the guide"
-        aria-label="Search the guide"
-      />
-      {#if query}
-        <button class="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-ink-500 hover:text-ink-200" title="Clear" onclick={() => (query = '')}>
-          <X class="size-3.5" />
-        </button>
-      {:else}
-        <kbd class="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded border border-ink-700 px-1.5 font-mono text-[10px] text-ink-500">Ctrl K</kbd>
-      {/if}
-    </label>
-  </header>
+  <PageHeader title="Help" subtitle="How to use NeuroFlow: every page, field and tool.">
+    {#snippet actions()}
+      <label class="relative w-80">
+        <Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-500" />
+        <input
+          bind:this={searchField}
+          bind:value={query}
+          class="field w-full pr-16 pl-9"
+          placeholder="Search the guide"
+          aria-label="Search the guide"
+        />
+        {#if query}
+          <button class="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-ink-500 hover:text-ink-200" title="Clear" onclick={() => (query = '')}>
+            <X class="size-3.5" />
+          </button>
+        {:else}
+          <kbd class="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded border border-ink-700 px-1.5 font-mono text-[10px] text-ink-500">Ctrl K</kbd>
+        {/if}
+      </label>
+    {/snippet}
+  </PageHeader>
 
   <div class="flex min-h-0 flex-1">
     <!-- contents -->

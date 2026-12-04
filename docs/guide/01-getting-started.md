@@ -39,15 +39,15 @@ In PyCharm: open the terminal of the project, run `neuroflow` in the project fol
 | [Live](live-view.md) | Show a camera or a recording with frames, tiles and the results of an agent |
 | [Workflows](workflows.md) | Build openNVE workflows from nodes and run them |
 | [Config](configuration.md) | Agents, frame configurations and cameras in forms |
-| [Models](models.md) | Quantize, transfer weights, benchmark devices, evaluate against labeled recordings, check the configuration |
-| [Project](project-and-settings.md) | Configuration files and recordings of the project; versions and the computer in the settings |
-| [Settings](project-and-settings.md#settings) | Light or dark theme (gear at the bottom left) |
+| [Models](models.md) | Tabs **Tools** (quantize, transfer weights, benchmark, evaluate, check the configuration), **Compare** ([benchmarks side by side](models.md#compare-benchmarks)) and **Networks** ([layers, weights, biases](networks.md)) |
+| [Files](files.md) | Tabs **Browse** (all files of the project, upload) and **Project** ([configuration files and recordings](project-and-settings.md)) |
+| [Settings](project-and-settings.md#settings) | Theme, versions and the computer (gear at the bottom left) |
 
-Every page has a **?** button at the top that opens its part of this guide.
+Every page has the same head: its name with a **?** that opens its part of this guide, a line about it, tabs where a page has several parts, and its actions on the right.
 
 ## A typical first session
 
-1. **Project:** check that your configuration files and recordings are found.
+1. **Files → Project:** check that your configuration files and recordings are found.
 2. **Config → Frames:** a frame configuration for your model's input, for instance a tile grid of 80 × 80 pixels.
 3. **Config → Agents:** an agent with your model and that frame configuration; **Test** loads it once.
 4. **Live:** choose a recording and the agent, press **Start**, and look at the detected tiles and target pixels.

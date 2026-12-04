@@ -1,5 +1,8 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import PageHeader from '../ui/PageHeader.svelte';
+  import Tabs from '../ui/Tabs.svelte';
+  import { MODEL_TABS } from '../ui/sections';
   import dagre from '@dagrejs/dagre';
   import {
     Background,
@@ -23,7 +26,6 @@
     X,
   } from '@lucide/svelte';
   import { networksApi, toolsApi, type ModelFile, type ProjectInfo } from '../api';
-  import HelpLink from '../help/HelpLink.svelte';
   import Focus from './Focus.svelte';
   import LayerNode from './LayerNode.svelte';
   import WeightView from './WeightView.svelte';
@@ -202,22 +204,21 @@
 </script>
 
 <div class="flex h-full flex-col">
-  <header class="flex items-center gap-4 border-b border-ink-800 px-6 py-4">
-    <div>
-      <h1 class="flex items-center gap-1.5 text-lg font-semibold tracking-tight">Networks <HelpLink topic="networks" /></h1>
-      <p class="text-sm text-ink-400">The layers of a model, their connections, weights and biases.</p>
-    </div>
-    {#if summary}
-      <div class="ml-auto flex flex-wrap items-center justify-end gap-2 text-xs">
-        <span class="chip">{summary.format === 'tflite' ? 'TensorFlow Lite' : summary.format === 'weights' ? 'weights only' : 'Keras'}</span>
-        <span class="chip">{layers.length} layers</span>
-        <span class="chip">{count(summary.params)} parameters</span>
-        <span class="chip">{megabytes(summary.weights_bytes)} weights</span>
-        {#each summary.inputs as item (item.name)}<span class="chip" title={item.name}>in {shapeText(item.shape)}</span>{/each}
-        {#each summary.outputs as item (item.name)}<span class="chip" title={item.name}>out {shapeText(item.shape)}</span>{/each}
-      </div>
-    {/if}
-  </header>
+  <PageHeader title="Models" help="networks" subtitle="The layers of a model, their connections, weights and biases.">
+    {#snippet tabs()}<Tabs items={[...MODEL_TABS]} active="networks" />{/snippet}
+    {#snippet actions()}
+      {#if summary}
+        <div class="flex flex-wrap items-center justify-end gap-1.5 text-xs">
+          <span class="chip">{summary.format === 'tflite' ? 'TensorFlow Lite' : summary.format === 'weights' ? 'weights only' : 'Keras'}</span>
+          <span class="chip">{layers.length} layers</span>
+          <span class="chip">{count(summary.params)} parameters</span>
+          <span class="chip">{megabytes(summary.weights_bytes)} weights</span>
+          {#each summary.inputs as item (item.name)}<span class="chip" title={item.name}>in {shapeText(item.shape)}</span>{/each}
+          {#each summary.outputs as item (item.name)}<span class="chip" title={item.name}>out {shapeText(item.shape)}</span>{/each}
+        </div>
+      {/if}
+    {/snippet}
+  </PageHeader>
 
   <div class="flex min-h-0 flex-1">
     <!-- models of the project -->

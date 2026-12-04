@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Activity, ChartColumn, CircleHelp, Cpu, FolderOpen, FolderTree, Network, Settings, SlidersHorizontal, Workflow } from '@lucide/svelte';
+  import { Activity, CircleHelp, Cpu, FolderTree, Settings, SlidersHorizontal, Workflow } from '@lucide/svelte';
   import { api, type Info, type ProjectInfo } from './lib/api';
   import LivePage from './lib/live/LivePage.svelte';
   import WorkflowsPage from './lib/workflows/WorkflowsPage.svelte';
@@ -15,20 +15,19 @@
   import { initTheme } from './lib/theme.svelte';
 
   type Page = 'live' | 'workflows' | 'config' | 'models' | 'compare' | 'networks' | 'files' | 'project' | 'help';
-  const pages: { id: Page; title: string; short: string; icon: typeof Activity }[] = [
+  // the navigation: five entries; Models and Files have sub-pages, shown as tabs in their head
+  const pages: { id: Page; title: string; short: string; icon: typeof Activity; also?: Page[] }[] = [
     { id: 'live', title: 'Live view', short: 'Live', icon: Activity },
     { id: 'workflows', title: 'Workflows', short: 'Workflows', icon: Workflow },
     { id: 'config', title: 'Agents, frames and cameras', short: 'Config', icon: SlidersHorizontal },
-    { id: 'models', title: 'Quantize, transfer, benchmark and evaluate models', short: 'Models', icon: Cpu },
-    { id: 'compare', title: 'Compare saved benchmarks: computers, devices, settings', short: 'Compare', icon: ChartColumn },
-    { id: 'networks', title: 'Layers, weights and biases of a model', short: 'Networks', icon: Network },
-    { id: 'files', title: 'Recordings, configuration, models and outputs: browse and upload', short: 'Files', icon: FolderTree },
-    { id: 'project', title: 'Project', short: 'Project', icon: FolderOpen },
+    { id: 'models', title: 'Models: tools, compare benchmarks, networks', short: 'Models', icon: Cpu, also: ['compare', 'networks'] },
+    { id: 'files', title: 'Files of the project and its overview', short: 'Files', icon: FolderTree, also: ['project'] },
   ];
+  const subpages: Page[] = ['compare', 'networks', 'project'];
 
   const fromHash = (): Page => {
     const page = location.hash.replace('#/', '').split('?')[0].split('/')[0] as Page;
-    return pages.some((p) => p.id === page) || page === 'help' ? page : 'live';
+    return pages.some((p) => p.id === page) || subpages.includes(page) || page === 'help' ? page : 'live';
   };
 
   let page = $state<Page>(fromHash());
@@ -66,12 +65,12 @@
           title={item.title}
           class={[
             'flex w-16 flex-col items-center gap-1 rounded-xl px-1 py-2 text-[10px] font-medium transition',
-            page === item.id
+            page === item.id || item.also?.includes(page)
               ? 'bg-ink-800 text-ink-50 shadow-inner shadow-black/10'
               : 'text-ink-400 hover:bg-ink-800/60 hover:text-ink-100',
           ]}
         >
-          <item.icon class={['size-5', page === item.id ? 'text-accent-400' : '']} />
+          <item.icon class={['size-5', page === item.id || item.also?.includes(page) ? 'text-accent-400' : '']} />
           {item.short}
         </a>
       {/each}
