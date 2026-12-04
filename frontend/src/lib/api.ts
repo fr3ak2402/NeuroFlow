@@ -470,3 +470,26 @@ export const benchmarksApi = {
   label: (id: string, label: string) => request<{ ok: boolean }>('POST', '/api/benchmarks/label', { id, label }),
   downloadUrl: (id: string) => `/api/benchmarks/download?id=${encodeURIComponent(id)}`,
 };
+
+// openNVE plugins (GET /api/plugins)
+export interface PluginInfo {
+  name: string;
+  description: string;
+  installed: boolean;
+  version: string | null;
+  distribution: string | null;
+  error: string | null;
+  supported: boolean;
+  platforms: string[];
+  repository: string | null;
+  backends: string[];
+  suffixes: string[];
+  commands: string[];
+  notes: string;
+  install: string | null;
+  in_catalog: boolean;
+}
+
+export const pluginsApi = {
+  list: () => request<{ available: boolean; plugins: PluginInfo[]; platform?: string }>('GET', '/api/plugins'),
+};

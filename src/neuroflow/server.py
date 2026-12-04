@@ -34,6 +34,7 @@
     POST /api/benchmarks/keep           keep a benchmark job as benchmarks/<computer>_<name>_<date>.json
     POST /api/benchmarks/label          own label of a kept benchmark
     GET  /api/benchmarks/download?id=   a benchmark as JSON, to import on another computer
+    GET  /api/plugins                   openNVE plugins: installed (version, errors) and installable
     GET  /api/settings                  settings of the user (theme, ...)
     PUT  /api/settings                  change them
 """
@@ -45,6 +46,7 @@ import contextlib
 import dataclasses
 import inspect
 import json
+import sys
 import pathlib
 import os
 import platform
@@ -256,6 +258,38 @@ def create_app(project: Project) -> FastAPI:
         if refresh:
             machine.refresh()
         return machine.get(min(max(wait, 0.0), 15.0))
+
+    @app.get("/api/plugins")
+    def plugins():
+        """The openNVE plugins: installed ones (version, could they be loaded) and the ones of the
+        catalog that `opennve plugin install` knows."""
+        try:
+            from opennve import plugins as opennve_plugins
+        except ImportError:
+            return {"available": False, "plugins": []}
+        installed = opennve_plugins.installed_plugins(reload=True)
+        entries = {entry.name: entry for entry in opennve_plugins.catalog()}
+        result = []
+        for name in sorted(set(installed) | set(entries)):
+            plugin, entry = installed.get(name), entries.get(name)
+            result.append({
+                "name": name,
+                "description": plugin.description if plugin else entry.description,
+                "installed": plugin is not None,
+                "version": plugin.version if plugin else None,
+                "distribution": plugin.distribution if plugin else entry.distribution,
+                "error": plugin.error if plugin else None,
+                "supported": entry.supported if entry else True,
+                "platforms": list(entry.platforms) if entry else [],
+                "repository": entry.repository if entry else None,
+                "backends": list(entry.backends) if entry else [],
+                "suffixes": list(entry.suffixes) if entry else [],
+                "commands": list(entry.commands) if entry else [],
+                "notes": entry.notes if entry else "",
+                "install": f"opennve plugin install {name}" if entry else None,
+                "in_catalog": entry is not None,
+            })
+        return {"available": True, "plugins": result, "platform": sys.platform}
 
     @app.get("/api/project")
     def project_contents():

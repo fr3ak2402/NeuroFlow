@@ -1,7 +1,8 @@
 <script lang="ts">
   import SystemInfo from './SystemInfo.svelte';
   import { onMount } from 'svelte';
-  import { Cpu, Info as InfoIcon, Monitor, Moon, Palette, Sun, X } from '@lucide/svelte';
+  import { Cpu, Info as InfoIcon, Monitor, Moon, Palette, Puzzle, Sun, X } from '@lucide/svelte';
+  import PluginsInfo from './PluginsInfo.svelte';
   import { api, type Info } from './api';
   import { setTheme, theme, type ThemeChoice } from './theme.svelte';
 
@@ -13,6 +14,7 @@
     { id: 'appearance', title: 'Appearance', icon: Palette },
     { id: 'about', title: 'About', icon: InfoIcon },
     { id: 'computer', title: 'Computer', icon: Cpu },
+    { id: 'plugins', title: 'Plugins', icon: Puzzle },
   ] as const;
   let section = $state<(typeof sections)[number]['id']>('appearance');
   let problem = $state<string | null>(null);
@@ -122,6 +124,8 @@
             <dt class="text-ink-400">Project</dt><dd class="truncate font-mono text-xs leading-5" title={info?.project.root}>{info?.project.root ?? '–'}</dd>
             <dt class="text-ink-400">Settings file</dt><dd class="truncate font-mono text-xs leading-5" title={path}>{path || '–'}</dd>
           </dl>
+        {:else if section === 'plugins'}
+          <PluginsInfo />
         {:else}
           <p class="mb-4 text-sm text-ink-400">The computer as openNVE sees it; the same as <span class="font-mono">opennve system</span>.</p>
           <SystemInfo />

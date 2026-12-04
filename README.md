@@ -24,7 +24,7 @@ Neuromorphic processing workflows: a user interface for [openNVE](https://github
 - **Files** (tabs Browse, Project): the files of the project folder (recordings, configuration, models, outputs): browse, search, upload files and folders (drag and drop, streamed, with progress), download, rename, move, delete into a trash with restore; preview of recordings (length, sensor), CSV tables, JSON, text, images, with links to the live view, Networks and Config.
 - **Project** (Files → Project): the configuration files and the recordings of the project folder.
 - **Help** (bottom left): a guide to every page, field and tool, with search (`Ctrl+K`). The **?** next to each page title opens its part. The guide is [`docs/guide/`](docs/guide/01-getting-started.md) of this repository, built into the app.
-- **Settings** (gear at the bottom left): appearance (light, dark or system theme), versions and the computer. Settings belong to the user, not the project. They are stored in `settings.json` in the configuration folder of the user (macOS `~/Library/Application Support/NeuroFlow`, Windows `%APPDATA%\NeuroFlow`, Linux `~/.config/neuroflow`).
+- **Settings** (gear at the bottom left): appearance (light, dark or system theme), versions, the computer and the openNVE plugins (installed with version and state, installable with their command). Settings belong to the user, not the project. They are stored in `settings.json` in the configuration folder of the user (macOS `~/Library/Application Support/NeuroFlow`, Windows `%APPDATA%\NeuroFlow`, Linux `~/.config/neuroflow`).
 
 ![Live view with an agent](docs/live-view.png)
 ![Workflow editor](docs/workflow-editor.png)
@@ -123,6 +123,7 @@ cd frontend && npm run dev         # the user interface with hot reload on http:
 | `POST /api/live/seek` | `{"position_s": 2.5}`: jump in the running recording |
 | `GET /api/recordings/info?path=` | duration, size, format and whether the recording can seek |
 | `POST /api/live/display` | show or hide tile grid, detected tiles and target pixels while the view runs |
+| `GET /api/plugins` | openNVE plugins: installed (version, loaded or not) and installable (catalog) |
 | `GET`, `PUT /api/settings` | settings of the user (theme) |
 
 Interactive documentation: `/docs` on the running server.
