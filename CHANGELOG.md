@@ -20,6 +20,8 @@
   form shows which compilers were found (on macOS / Windows: why it is not possible there); the
   report compares the compiled model with the float model, lists notes for the DPU and adds the
   model as a new agent (without device and backend: the plugin chooses them).
+- **Settings → Compilers:** whether the Hailo Dataflow Compiler and Vitis AI are installed (version,
+  Python, how to install them; on macOS / Windows: only on Linux x86_64).
 
 ### Benchmarks
 

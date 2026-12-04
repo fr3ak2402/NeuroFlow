@@ -40,4 +40,8 @@ The gear at the bottom left opens the settings, with a menu on the left:
 
   ![Settings: plugins](../settings-plugins.png)
 
+- **Compilers:** whether the compilers for [Models → Compile](models.md#compile) are installed: the **Hailo Dataflow Compiler** (`.hef` for Hailo-8L / 8 with version 3.x, Hailo-10H / 15 with 5.x) and **Vitis AI 3.5** (`.xmodel` for the DPU of Kria boards), with version and the Python they are installed in. For a missing compiler it says how to install it and which Pythons were searched. On macOS and Windows it says that the compilers exist only for Linux x86_64. The arrows search again.
+
+  ![Settings: compilers](../settings-compilers.png)
+
 Settings belong to you, not to the project: they are stored in `settings.json` in your user folder (macOS `~/Library/Application Support/NeuroFlow`, Windows `%APPDATA%\NeuroFlow`, Linux `~/.config/neuroflow`).

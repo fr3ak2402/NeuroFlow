@@ -44,7 +44,7 @@ Makes a model for an **accelerator board**: a `.hef` for **Hailo** (Raspberry Pi
 - **Hailo:** the Hailo Dataflow Compiler (free account at the Hailo Developer Zone) in its own virtual environment, for instance `~/hailo-dfc`. Version 3.x compiles for Hailo-8 / 8L, 5.x for Hailo-10H / 15.
 - **Kria:** Vitis AI 3.5 with TensorFlow 2 (the `vitis-ai-tensorflow2` conda environment); NeuroFlow finds it in `/opt/vitis_ai` by itself.
 
-The box above the form shows which compilers NeuroFlow found and where (the arrows search again).
+The box above the form shows which compilers NeuroFlow found and where (the arrows search again); so does [Settings → Compilers](project-and-settings.md#settings).
 
 | Field | What to enter |
 |---|---|
