@@ -206,18 +206,6 @@
 <div class="flex h-full flex-col">
   <PageHeader title="Models" help="networks" subtitle="The layers of a model, their connections, weights and biases.">
     {#snippet tabs()}<Tabs items={[...MODEL_TABS]} active="networks" />{/snippet}
-    {#snippet actions()}
-      {#if summary}
-        <div class="flex flex-wrap items-center justify-end gap-1.5 text-xs">
-          <span class="chip">{summary.format === 'tflite' ? 'TensorFlow Lite' : summary.format === 'weights' ? 'weights only' : 'Keras'}</span>
-          <span class="chip">{layers.length} layers</span>
-          <span class="chip">{count(summary.params)} parameters</span>
-          <span class="chip">{megabytes(summary.weights_bytes)} weights</span>
-          {#each summary.inputs as item (item.name)}<span class="chip" title={item.name}>in {shapeText(item.shape)}</span>{/each}
-          {#each summary.outputs as item (item.name)}<span class="chip" title={item.name}>out {shapeText(item.shape)}</span>{/each}
-        </div>
-      {/if}
-    {/snippet}
   </PageHeader>
 
   <div class="flex min-h-0 flex-1">
@@ -287,9 +275,18 @@
             <input class="field w-full py-1 pl-8 text-sm" placeholder="Find a layer (Enter: next)" bind:value={search} onkeydown={(event) => event.key === 'Enter' && next()} />
           </label>
           {#if matches}<span class="text-xs text-ink-400">{matches.size} found</span>{/if}
-          <button class="btn-ghost ml-auto py-1 text-xs" onclick={toggleDirection} title="Layout direction">
+          <button class="btn-ghost ml-auto shrink-0 py-1 text-xs" onclick={toggleDirection} title="Layout direction">
             {#if direction === 'TB'}<ArrowDown class="size-3.5" />Top to bottom{:else}<ArrowRight class="size-3.5" />Left to right{/if}
           </button>
+        </div>
+        <!-- what the model is: format, size, inputs and outputs -->
+        <div class="flex flex-wrap items-center gap-1.5 border-b border-ink-800 px-4 py-1.5 text-xs">
+          <span class="chip">{summary.format === 'tflite' ? 'TensorFlow Lite' : summary.format === 'weights' ? 'weights only' : 'Keras'}</span>
+          <span class="chip">{layers.length} layers</span>
+          <span class="chip">{count(summary.params)} parameters</span>
+          <span class="chip">{megabytes(summary.weights_bytes)} weights</span>
+          {#each summary.inputs as item (item.name)}<span class="chip" title={item.name}>in {shapeText(item.shape)}</span>{/each}
+          {#each summary.outputs as item (item.name)}<span class="chip" title={item.name}>out {shapeText(item.shape)}</span>{/each}
         </div>
         {#if summary.notes?.length}
           <div class="flex flex-col gap-1 border-b border-ink-800 bg-ink-900/40 px-4 py-1.5 text-[11px] text-ink-400">
