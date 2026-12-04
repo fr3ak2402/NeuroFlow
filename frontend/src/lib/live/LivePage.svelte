@@ -1,5 +1,5 @@
 <script lang="ts">
-  import HelpLink from '../help/HelpLink.svelte';
+  import PageHeader from '../ui/PageHeader.svelte';
   import { onMount } from 'svelte';
   import { Camera, Circle, CircleAlert, CircleStop, Columns2, FileVideo, FolderOpen, Link2, Play, RefreshCw, Radio, Rows2, SkipBack, Square } from '@lucide/svelte';
   import { api, liveStream, type Cameras, type LiveSettings, type LiveStatus, type ProjectInfo, type RecordingInfo } from '../api';
@@ -303,12 +303,8 @@
 </script>
 
 <div class="flex h-full flex-col">
-  <header class="flex items-center gap-4 border-b border-ink-800 px-6 py-4">
-    <div>
-      <h1 class="flex items-center gap-1.5 text-lg font-semibold tracking-tight">Live view <HelpLink topic="live-view" /></h1>
-      <p class="text-sm text-ink-400">Events of a camera, two cameras or a recording, as frames with tiles and agent results.</p>
-    </div>
-    <div class="ml-auto flex items-center gap-2">
+  <PageHeader title="Live view" help="live-view" subtitle="Events of a camera, two cameras or a recording, as frames with tiles and agent results.">
+    {#snippet actions()}
       {#if running}
         <span class="chip border-emerald-500/30 bg-emerald-500/10 text-emerald-300">
           <span class="size-2 animate-pulse rounded-full bg-emerald-400"></span>
@@ -324,8 +320,8 @@
       {:else}
         <span class="chip text-ink-400"><span class="size-2 rounded-full bg-ink-500"></span>stopped</span>
       {/if}
-    </div>
-  </header>
+    {/snippet}
+  </PageHeader>
 
   <div class="flex min-h-0 flex-1">
     <!-- settings -->

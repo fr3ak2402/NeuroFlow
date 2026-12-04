@@ -2,7 +2,7 @@
 
 ## Project
 
-**Project** shows what NeuroFlow found in the project folder:
+**Project** (Files → Project) shows what NeuroFlow found in the project folder:
 
 - **Configuration files:** cameras, frame configurations, agents and workflows, with the names of their entries. *not found* means the file does not exist yet; saving the first entry on the [Config](configuration.md) or [Workflows](workflows.md) page creates it.
 - **Recordings:** the `.h5` and `.raw` files in the project folder and its subfolders.
@@ -14,6 +14,8 @@ The versions and the computer are in the [settings](#settings) (About, Computer)
 The project name at the bottom of the navigation shows its full path when you point at it.
 
 ## Settings
+
+![Settings: the computer](../settings.png)
 
 The gear at the bottom left opens the settings, with a menu on the left:
 

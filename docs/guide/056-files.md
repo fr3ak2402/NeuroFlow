@@ -1,6 +1,6 @@
 # Files
 
-**Files** shows the files of the project folder: recordings, configuration, models, outputs of workflows and benchmarks. Upload new data, look into files, and tidy up.
+**Files** has two tabs: **Browse** (this part) and [Project](project-and-settings.md#project). **Browse** shows the files of the project folder: recordings, configuration, models, outputs of workflows and benchmarks. Upload new data, look into files, and tidy up.
 
 ![A CSV output of a workflow](../files.png)
 

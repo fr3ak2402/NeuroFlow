@@ -1,5 +1,6 @@
 <script lang="ts">
-  import HelpLink from '../help/HelpLink.svelte';
+  import PageHeader from '../ui/PageHeader.svelte';
+  import Tabs from '../ui/Tabs.svelte';
   import { onMount } from 'svelte';
   import {
     Braces,
@@ -20,7 +21,7 @@
 
   let { project, onsaved }: { project: ProjectInfo | null; onsaved: () => void } = $props();
 
-  const tabs: { id: ConfigKind; title: string; single: string; icon: typeof Brain }[] = [
+  const kinds: { id: ConfigKind; title: string; single: string; icon: typeof Brain }[] = [
     { id: 'agents', title: 'Agents', single: 'agent', icon: Brain },
     { id: 'frames', title: 'Frames', single: 'frame configuration', icon: Image },
     { id: 'cameras', title: 'Cameras', single: 'camera', icon: Camera },
@@ -52,7 +53,7 @@
   let test = $state<AgentTest | null>(null);
   let testError = $state<string | null>(null);
 
-  const tab = $derived(tabs.find((t) => t.id === kind)!);
+  const tab = $derived(kinds.find((t) => t.id === kind)!);
   const file = $derived(files[kind]);
   const items = $derived(file?.items ?? []);
   const index = $derived(Math.min(selected[kind], Math.max(items.length - 1, 0)));
@@ -221,7 +222,7 @@
     configApi.schemas().then((s) => (schemas = s)).catch((e) => (message = { ok: false, text: e.message }));
     configApi.models().then((m) => (models = m.map((entry) => entry.path))).catch(() => {});
     configApi.cameraModels().then((m) => (cameraModels = m)).catch(() => {});
-    for (const t of tabs) loadKind(t.id);
+    for (const t of kinds) loadKind(t.id);
     const keys = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key === 's') {
         event.preventDefault();
@@ -234,32 +235,17 @@
 </script>
 
 <div class="flex h-full flex-col">
-  <header class="flex items-center gap-4 border-b border-ink-800 px-6 py-3">
-    <div>
-      <h1 class="flex items-center gap-1.5 text-lg font-semibold tracking-tight">Configuration <HelpLink topic="configuration" section={kind} /></h1>
-      <p class="font-mono text-xs text-ink-400">{file?.path ?? ''}{file && !file.exists ? ' (new)' : ''}</p>
-    </div>
-    <div class="ml-6 flex gap-1 rounded-lg border border-ink-700 bg-ink-900 p-1">
-      {#each tabs as t (t.id)}
-        <button
-          class={[
-            'flex items-center gap-2 rounded-md px-3 py-1.5 text-sm transition',
-            kind === t.id ? 'bg-ink-700 text-ink-50 shadow' : 'text-ink-400 hover:text-ink-200',
-          ]}
-          onclick={() => (kind = t.id)}
-        >
-          <t.icon class="size-4" />{t.title}
-          {#if dirty[t.id]}<span class="size-1.5 rounded-full bg-amber-400"></span>{/if}
-        </button>
-      {/each}
-    </div>
-    <div class="ml-auto flex items-center gap-2">
+  <PageHeader title="Configuration" help="configuration" section={kind} subtitle={`${file?.path ?? ''}${file && !file.exists ? ' (new)' : ''}`} mono>
+    {#snippet tabs()}
+      <Tabs items={kinds.map((t) => ({ ...t, dot: dirty[t.id] }))} active={kind} onselect={(id) => (kind = id)} />
+    {/snippet}
+    {#snippet actions()}
       {#if message}
         <span class={['max-w-md truncate text-xs', message.ok ? 'text-emerald-300' : 'text-rose-300']} title={message.text}>{message.text}</span>
       {/if}
       <button class="btn-primary" disabled={saving || !dirty[kind]} onclick={save} title="Ctrl+S"><Save class="size-4" />Save</button>
-    </div>
-  </header>
+    {/snippet}
+  </PageHeader>
 
   <div class="flex min-h-0 flex-1">
     <!-- list -->

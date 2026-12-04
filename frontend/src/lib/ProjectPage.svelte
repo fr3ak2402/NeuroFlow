@@ -1,5 +1,7 @@
 <script lang="ts">
-  import HelpLink from './help/HelpLink.svelte';
+  import PageHeader from './ui/PageHeader.svelte';
+  import Tabs from './ui/Tabs.svelte';
+  import { FILE_TABS } from './ui/sections';
   import { FileJson, FileVideo, RefreshCw, TriangleAlert } from '@lucide/svelte';
   import type { Info, ProjectInfo } from './api';
 
@@ -29,13 +31,10 @@
 </script>
 
 <div class="h-full overflow-y-auto">
-  <header class="flex items-center gap-4 border-b border-ink-800 px-6 py-4">
-    <div>
-      <h1 class="flex items-center gap-1.5 text-lg font-semibold tracking-tight">Project <HelpLink topic="project-and-settings" section="project" /></h1>
-      <p class="font-mono text-sm text-ink-400">{project?.root ?? ''}</p>
-    </div>
-    <button class="btn-ghost ml-auto" onclick={onreload}><RefreshCw class="size-4" />Reload</button>
-  </header>
+  <PageHeader title="Files" help="project-and-settings" section="project" subtitle={project?.root ?? ''} mono>
+    {#snippet tabs()}<Tabs items={[...FILE_TABS]} active="project" />{/snippet}
+    {#snippet actions()}<button class="btn-ghost" onclick={onreload}><RefreshCw class="size-4" />Reload</button>{/snippet}
+  </PageHeader>
 
   <div class="grid max-w-6xl gap-6 p-6 xl:grid-cols-2">
     <section class="card p-5">

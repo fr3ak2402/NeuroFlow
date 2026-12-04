@@ -1,6 +1,6 @@
 # Models
 
-**Models** runs openNVE's model tools from forms. Choose a tool at the top left, fill in the form and press **Start**. Each run is a **job**: it runs in the background with a live log, a progress bar and a report, and stays in the list on the right — also after a restart.
+**Models** has three tabs: **Tools** (this page), [Compare](#compare-benchmarks) and [Networks](networks.md). **Tools** runs openNVE's model tools from forms. Choose a tool at the top left, fill in the form and press **Start**. Each run is a **job**: it runs in the background with a live log, a progress bar and a report, and stays in the list on the right — also after a restart.
 
 ![Quantization with QAT](../models.png)
 
@@ -103,7 +103,7 @@ The outputs of each setting and `benchmark.json` with everything are in `output/
 
 ## Compare benchmarks
 
-The page **Compare** (in the navigation on the left) shows saved benchmarks side by side — to compare computers, but also devices, models or settings.
+The tab **Compare** (Models → Compare) shows saved benchmarks side by side — to compare computers, but also devices, models or settings.
 
 ![Compare benchmarks](../compare-benchmarks.png)
 

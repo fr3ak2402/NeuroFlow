@@ -24,6 +24,11 @@
 
 - The **Project** page without the system section; versions and computer are in the settings.
 - **Settings** with a menu on the left: Appearance, About (now also Python and platform), Computer.
+- **Tidier navigation:** five entries instead of eight — Live, Workflows, Config, Models (tabs Tools,
+  Compare, Networks) and Files (tabs Browse, Project); the old addresses (`#/compare`,
+  `#/networks`, `#/project`) still work.
+- **The same head on every page:** name with help, one line about it, tabs, actions on the right,
+  the same height everywhere.
 
 ### Fixes
 
