@@ -23,7 +23,9 @@
 ### Interface
 
 - The **Project** page without the system section; versions and computer are in the settings.
-- **Settings** with a menu on the left: Appearance, About (now also Python and platform), Computer.
+- **Settings** with a menu on the left: Appearance, About (now also Python and platform), Computer,
+  **Plugins** (the installed openNVE plugins with version and state, the installable ones with their
+  install command).
 - **Tidier navigation:** five entries instead of eight — Live, Workflows, Config, Models (tabs Tools,
   Compare, Networks) and Files (tabs Browse, Project); the old addresses (`#/compare`,
   `#/networks`, `#/project`) still work.

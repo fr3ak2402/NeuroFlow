@@ -36,4 +36,8 @@ The gear at the bottom left opens the settings, with a menu on the left:
 
   *model* is the computer: on a Mac the name of “About This Mac” and Apple's identifier (needs openNVE 1.3), on a Raspberry Pi or Kria board the board. *openNVE uses* is the number of CPU threads openNVE takes for `auto` (set `OPENNVE_CPUS` to change it). *LiteRT* shows how `.tflite` models reach the GPU and which NPUs it supports. The copy button copies all of it, for instance for a bug report; the arrows search again after you connect a device. The same as `opennve system` in a terminal.
 
+- **Plugins:** the openNVE plugins. *Installed* shows each with its version, whether it is active or cannot be loaded (with the reason), its package, backends, model files and commands. *Available* lists the plugins openNVE can install (Hailo, Kria DPU) with the command to copy (`opennve plugin install hailo`, in a terminal with the Python of NeuroFlow; restart NeuroFlow afterwards) and its notes; plugins for another operating system say so. The arrows search again.
+
+  ![Settings: plugins](../settings-plugins.png)
+
 Settings belong to you, not to the project: they are stored in `settings.json` in your user folder (macOS `~/Library/Application Support/NeuroFlow`, Windows `%APPDATA%\NeuroFlow`, Linux `~/.config/neuroflow`).
