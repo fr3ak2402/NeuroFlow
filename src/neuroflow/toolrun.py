@@ -67,6 +67,40 @@ def quantize(request: dict) -> int:
     return 0
 
 
+def compile_model(request: dict) -> int:
+    from opennve.agents import compile_agent, compile_report, load_agent_config
+    from opennve.frames import load_frame_config
+
+    params = request["params"]
+    config = load_agent_config(request["agents"], params["agent"])
+    frame_name = params.get("frame") or config.frame
+    if not frame_name:
+        say("error: the agent has no \"frame\": choose the frame configuration")
+        return 1
+    recordings = []
+    for pattern in params["data"]:
+        matches = sorted(glob.glob(pattern, recursive=True))
+        recordings.extend(matches or [pattern])
+    missing = [path for path in recordings if not os.path.exists(path)]
+    if missing:
+        say(f"error: not found: {', '.join(missing)}")
+        return 1
+    frame_config = load_frame_config(request["frames"], frame_name)
+    options = {key: params[key] for key in ("compiler_python", "samples", "validation", "window_ms", "stride", "max_windows",
+                                             "seed", "sampling", "width", "height", "optimization_level",
+                                             "compression_level", "arch", "keep") if key in params}
+    say(f"agent {config.name}: {config.model_path} -> {params['target']}")
+    result = compile_agent(config, recordings, frame_config, params["target"], params.get("output"), progress=say,
+                           **options)
+    result["output"] = str(pathlib.Path(result["output"]).resolve())
+    result["project_output"] = _relative(result["output"], pathlib.Path(request["root"]))
+    say("")
+    say(compile_report(result))
+    result["agent_model"] = _relative(result["output"], pathlib.Path(request["agents"]).parent)
+    report(result)
+    return 0
+
+
 def transfer(request: dict) -> int:
     from opennve.networks import transfer_weights
 
@@ -296,7 +330,7 @@ def check(request: dict) -> int:
     return code
 
 
-TOOLS = {"quantize": quantize, "transfer": transfer, "benchmark": benchmark, "check": check,
+TOOLS = {"quantize": quantize, "compile": compile_model, "transfer": transfer, "benchmark": benchmark, "check": check,
          "workflow-benchmark": workflow_benchmark, "evaluate": evaluate}
 
 

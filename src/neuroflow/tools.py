@@ -1,4 +1,4 @@
-"""Model tools: openNVE commands (quantize, transfer, benchmark, check) as background jobs.
+"""Model tools: openNVE commands (quantize, compile, transfer, benchmark, check) as background jobs.
 
 A job runs in its own Python process (python -m neuroflow.toolrun), so that TensorFlow's memory is
 freed when it ends and a job can be cancelled. The process prints the progress and the text report
@@ -29,7 +29,8 @@ MAX_LINES = 5000
 KEPT_JOBS = 50
 
 # A field: name, label, type, default, help, required, advanced, show_if ({field: value}),
-# placeholder, choices, flag (the option of the openNVE command; None: positional or not passed).
+# placeholder, choices, labels ({choice: text}), flag (the option of the openNVE command; None:
+# positional or not passed). show_if values: a value, a list of values, or "*" (not empty).
 # Types: agent, frame, recordings (several), recording, model (model files and weights), text,
 # int, float, bool, choice, choices (several), network (a .keras file or a network name).
 TOOLS: list[dict[str, typing.Any]] = [
@@ -73,6 +74,59 @@ TOOLS: list[dict[str, typing.Any]] = [
              "placeholder": "all"},
             {"name": "int8_io", "label": "int8 inputs and outputs", "type": "bool", "default": False, "flag": "--int8-io",
              "advanced": True},
+            {"name": "seed", "label": "Random seed", "type": "int", "default": 0, "flag": "--seed", "advanced": True},
+            {"name": "width", "label": "Sensor width", "type": "int", "flag": "--width", "advanced": True,
+             "placeholder": "from the file"},
+            {"name": "height", "label": "Sensor height", "type": "int", "flag": "--height", "advanced": True,
+             "placeholder": "from the file"},
+        ],
+    },
+    {
+        "id": "compile",
+        "title": "Compile",
+        "summary": "model for Hailo (.hef) or the DPU of Kria boards (.xmodel), quantized with recordings by the vendor's compiler",
+        "command": "compile",
+        "fields": [
+            {"name": "agent", "label": "Agent", "type": "agent", "required": True,
+             "help": "its float model (.keras / .h5 / SavedModel / float .tflite) is compiled"},
+            {"name": "target", "label": "Target", "type": "choice", "default": "hailo8l", "flag": "--target",
+             "choices": ["hailo8l", "hailo8", "hailo10h", "hailo15h", "hailo15m", "hailo15l", "kria"],
+             "labels": {"hailo8l": "Hailo-8L (AI Kit, AI HAT+ 13 TOPS)", "hailo8": "Hailo-8 (AI HAT+ 26 TOPS)",
+                        "hailo10h": "Hailo-10H (AI HAT+ 2)", "hailo15h": "Hailo-15H", "hailo15m": "Hailo-15M",
+                        "hailo15l": "Hailo-15L", "kria": "Kria DPU (KV260, KR260)"},
+             "help": "Hailo-8 / 8L: Dataflow Compiler 3.x, Hailo-10H / 15: 5.x, Kria: Vitis AI 3.5"},
+            {"name": "data", "label": "Recordings", "type": "recordings", "required": True, "flag": "--data",
+             "help": "typical data of the agent (training data), for the calibration"},
+            {"name": "frame", "label": "Frame", "type": "frame", "flag": "--frame",
+             "placeholder": "the agent's frame", "help": "frame configuration of the inputs"},
+            {"name": "output", "label": "Output", "type": "text", "flag": "--output",
+             "placeholder": "<model>_<target>.hef / .xmodel next to the model"},
+            {"name": "compiler_python", "label": "Python of the compiler", "type": "text", "flag": "--compiler-python",
+             "placeholder": "found automatically", "help": "the Python in which the Dataflow Compiler or Vitis AI is installed"},
+            {"name": "samples", "label": "Inputs", "type": "int", "flag": "--samples", "placeholder": "500",
+             "help": "for the calibration"},
+            {"name": "validation", "label": "Comparison inputs", "type": "int", "flag": "--validation", "placeholder": "200",
+             "help": "the quantized model compared with the float model (0: no comparison)"},
+            {"name": "optimization_level", "label": "Optimization level", "type": "int", "flag": "--optimization-level",
+             "placeholder": "the compiler's", "min": 0, "max": 4, "advanced": True,
+             "show_if": {"target": ["hailo8l", "hailo8", "hailo10h", "hailo15h", "hailo15m", "hailo15l"]},
+             "help": "0..4; above 1 the Dataflow Compiler wants a GPU"},
+            {"name": "compression_level", "label": "Compression level", "type": "int", "flag": "--compression-level",
+             "placeholder": "the compiler's", "min": 0, "max": 5, "advanced": True,
+             "show_if": {"target": ["hailo8l", "hailo8", "hailo10h", "hailo15h", "hailo15m", "hailo15l"]},
+             "help": "0..5: share of 4 bit weights"},
+            {"name": "arch", "label": "DPU (arch.json)", "type": "text", "flag": "--arch", "advanced": True,
+             "show_if": {"target": "kria"}, "placeholder": "the KV260's (DPUCZDX8G B4096)"},
+            {"name": "keep", "label": "Keep intermediate files", "type": "text", "flag": "--keep", "advanced": True,
+             "placeholder": "output/compile", "help": "float .tflite, graph, inputs, quantized model"},
+            {"name": "sampling", "label": "Sampling", "type": "choice", "default": "auto", "flag": "--sampling",
+             "choices": ["auto", "random", "sequential"], "advanced": True,
+             "help": "random windows (HDF5) or every n-th window (.raw)"},
+            {"name": "stride", "label": "Stride", "type": "int", "default": 5, "flag": "--stride", "advanced": True,
+             "show_if": {"sampling": "sequential"}},
+            {"name": "window_ms", "label": "Window (ms)", "type": "float", "default": 40.0, "flag": "--window-ms", "advanced": True},
+            {"name": "max_windows", "label": "Max. windows", "type": "int", "flag": "--max-windows", "advanced": True,
+             "placeholder": "all"},
             {"name": "seed", "label": "Random seed", "type": "int", "default": 0, "flag": "--seed", "advanced": True},
             {"name": "width", "label": "Sensor width", "type": "int", "flag": "--width", "advanced": True,
              "placeholder": "from the file"},
@@ -204,11 +258,15 @@ def tool(tool_id: str) -> dict:
     raise ValueError(f"unknown tool: {tool_id}")
 
 
-def _visible(field: dict, params: dict) -> bool:
+def _visible(field: dict, params: dict, fields: typing.Sequence[dict] = ()) -> bool:
+    defaults = {item["name"]: item.get("default") for item in fields}
     for name, wanted in (field.get("show_if") or {}).items():
-        value = params.get(name)
+        value = params.get(name, defaults.get(name))
         if wanted == "*":
             if value in (None, "", []):
+                return False
+        elif isinstance(wanted, list):
+            if value not in wanted:
                 return False
         elif value != wanted:
             return False
@@ -223,7 +281,7 @@ def clean_params(project: Project, tool_id: str, params: dict) -> dict:
     cleaned: dict[str, typing.Any] = {}
     for field in spec["fields"]:
         name, kind = field["name"], field["type"]
-        if not _visible(field, params):
+        if not _visible(field, params, spec["fields"]):
             continue
         value = params.get(name, field.get("default"))
         if value in (None, "") or (isinstance(value, list) and not value and not field.get("empty")):
@@ -267,7 +325,7 @@ def clean_params(project: Project, tool_id: str, params: dict) -> dict:
             raise ValueError("Time bins: more than 0 ms")
     if tool_id == "workflow-benchmark" and project.workflows is None:
         raise ValueError("the project has no workflows.json")
-    if tool_id in ("quantize",) and project.frames is None:
+    if tool_id in ("quantize", "compile") and project.frames is None:
         raise ValueError("the project has no frames.json")
     if tool_id == "benchmark" and not (cleaned.get("devices") or cleaned.get("together")):
         raise ValueError("Devices: choose at least one")
@@ -286,7 +344,7 @@ def command_line(project: Project, tool_id: str, params: dict) -> list[str]:
         if params.get("load"):
             argv.append("--load")
         return argv
-    if tool_id in ("quantize", "benchmark"):
+    if tool_id in ("quantize", "compile", "benchmark"):
         argv.append(rel(project.agents) or "agents.json")
     if tool_id == "workflow-benchmark":
         argv.append(rel(project.workflows) or "workflows.json")
@@ -317,7 +375,7 @@ def command_line(project: Project, tool_id: str, params: dict) -> list[str]:
             if value:
                 argv.append(flag)
             continue
-        if field.get("default") is not None and value == field["default"]:
+        if field.get("default") is not None and value == field["default"] and name != "target":
             continue
         if field["type"] == "recordings":
             argv.append(flag)
@@ -329,7 +387,7 @@ def command_line(project: Project, tool_id: str, params: dict) -> list[str]:
                 argv += [flag, item]
         else:
             argv += [flag, str(value)]
-    if tool_id == "quantize" or (tool_id == "benchmark" and params.get("recording")):
+    if tool_id in ("quantize", "compile") or (tool_id == "benchmark" and params.get("recording")):
         argv += ["--frames", rel(project.frames) or "frames.json"]
     return argv
 
@@ -340,7 +398,12 @@ _PHASES = [
     (re.compile(r"inputs .*from \d+ windows|random windows read"), 0.10),
     (re.compile(r"before the training"), 0.12),
     (re.compile(r"converting "), 0.90),
-    (re.compile(r"comparing the int8"), 0.95),
+    (re.compile(r"comparing the int8|comparing the quantized"), 0.95),
+    (re.compile(r"^writing the float model"), 0.12),
+    (re.compile(r"^(parsing |network rebuilt)"), 0.15),
+    (re.compile(r"^(optimizing \(|quantizing with)"), 0.20),
+    (re.compile(r"^running \d+ other inputs"), 0.70),
+    (re.compile(r"^compiling (for|with)"), 0.75),
     (re.compile(r"^Model alone"), 0.04),
 ]
 
