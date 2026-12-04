@@ -7,7 +7,7 @@
 - **Configuration files:** cameras, frame configurations, agents and workflows, with the names of their entries. *not found* means the file does not exist yet; saving the first entry on the [Config](configuration.md) or [Workflows](workflows.md) page creates it.
 - **Recordings:** the `.h5` and `.raw` files in the project folder and its subfolders.
 
-The versions and the computer are in the [settings](#settings) (About).
+The versions and the computer are in the [settings](#settings) (About, Computer).
 
 **Reload** reads the folder again, for instance after copying recordings or models into it.
 
@@ -15,10 +15,11 @@ The project name at the bottom of the navigation shows its full path when you po
 
 ## Settings
 
-The gear at the bottom left opens the settings:
+The gear at the bottom left opens the settings, with a menu on the left:
 
-- **Theme:** light, dark, or *system* (follows the operating system).
-- **About:** the versions of NeuroFlow, openNVE and Python, the project and the settings file, and the computer as openNVE sees it:
+- **Appearance:** light, dark, or *system* (follows the operating system).
+- **About:** the versions of NeuroFlow, openNVE and Python, the platform, the project and the settings file.
+- **Computer:** the computer as openNVE sees it:
 
   ```text
   macOS 27.2.1 (arm64), Python 3.14.10, openNVE 1.3.0 (build 335.2026)
