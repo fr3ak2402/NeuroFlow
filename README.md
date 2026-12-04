@@ -13,6 +13,7 @@ Neuromorphic processing workflows: a user interface for [openNVE](https://github
   - Any configuration can also be edited as JSON.
 - **Models** (tabs Tools, Compare, Networks): run openNVE's model tools from forms, as background jobs with a live log, a progress bar and a report.
   - **Quantize:** int8 TensorFlow Lite model of an agent, calibrated with recordings or trained with the int8 rounding (QAT, with target share and weight). The report shows the agreement with the float model, the IoU per target class, the size and, for QAT, the training per epoch. The quantized model can be added as a new agent or replace the agent's model with one click.
+  - **Compile:** model for Hailo (`.hef`: Hailo-8L, 8, 10H, 15) or the DPU of Kria boards (`.xmodel`: KV260, KR260), quantized with recordings by the vendor's compiler (Hailo Dataflow Compiler, Vitis AI 3.5; on Linux x86_64, each with its own Python). Shows which compilers were found, compares the compiled model with the float model and adds it as a new agent.
   - **Transfer weights:** copy trained weights (`.weights.h5`, `.h5`, `.keras`) into another network such as `UNet` and compare the outputs.
   - **Benchmark:** CPU, GPU and NPU of an agent: time per input and equal results. *CPU + GPU at the same time* shares the inputs between both, as a workflow with `"device": ["gpu", "cpu"]` does; the report shows the split and whether it beats the best single device (needs openNVE with combined benchmarks).
   - **Workflow benchmark:** a workflow once per device setting (`cpu`, `gpu`, `gpu+cpu`, `npu`, `npu+cpu`): time, tiles per second, same events as the CPU, tiles per device, the fastest setting; frames and the model alone (`opennve benchmark-workflow`, needs openNVE 1.3).
@@ -117,6 +118,7 @@ cd frontend && npm run dev         # the user interface with hot reload on http:
 | `POST /api/agents/test` | load an agent and run it once |
 | `POST /api/agents/use-model` | `{"agent", "model", "new_name"}`: set the model of an agent, or add a copy of it with that model |
 | `GET /api/tools`, `POST /api/tools/command` | the model tools and their fields; the `opennve` command of `{"tool", "params"}` |
+| `GET /api/tools/compile/status` | Linux x86_64? and the Hailo / Vitis AI compilers openNVE finds |
 | `GET /api/jobs`, `POST /api/jobs` | the jobs; start `{"tool": "quantize", "params": {"agent": "insects", "data": ["data/x.h5"], "qat": true}}` |
 | `GET /api/jobs/{id}?since=n`, `POST /api/jobs/{id}/cancel`, `DELETE /api/jobs/{id}` | state, progress, report and the log from line n on; cancel; remove |
 | `POST /api/live/record`, `POST /api/live/record/stop` | record the running camera to an HDF5 file (`{"path": "data/recordings/x.h5", "max_s": 60, "only_targets": true}`, all optional; `only_targets`: only the events at the target pixels of the view's agent); the status has `recording` and `last_recording` |

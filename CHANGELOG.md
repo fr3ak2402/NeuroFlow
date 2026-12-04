@@ -12,6 +12,15 @@
 - Slower recording speed **0.1×** (slow motion). A window is shown when its start is due, so the
   first window after Start or a jump appears at once; the slider reacts at once at low speeds.
 
+### Models
+
+- New tool **Compile**: models for **Hailo** (`.hef`: Hailo-8L, 8, 10H, 15) and the **DPU of Kria
+  boards** (`.xmodel`: KV260, KR260), quantized with recordings by the vendor's compiler (Hailo
+  Dataflow Compiler, Vitis AI 3.5) on Linux x86_64 (needs openNVE 1.3: `opennve compile`). The
+  form shows which compilers were found (on macOS / Windows: why it is not possible there); the
+  report compares the compiled model with the float model, lists notes for the DPU and adds the
+  model as a new agent (without device and backend: the plugin chooses them).
+
 ### Benchmarks
 
 - **CPU, GPU and RAM usage** per device and setting (column *Usage*), optional with the checkbox

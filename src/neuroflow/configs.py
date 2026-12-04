@@ -375,6 +375,7 @@ def use_model(project: Project, agent: str, model: str, new_name: typing.Optiona
             break
     else:
         raise ValueError(f"no agent named {agent!r}")
+    compiled = pathlib.PurePath(model).suffix.lower() in (".hef", ".xmodel")
     if new_name:
         if any(other.get("name") == new_name for other in items):
             raise ValueError(f"an agent named {new_name!r} exists already")
@@ -382,5 +383,8 @@ def use_model(project: Project, agent: str, model: str, new_name: typing.Optiona
         items.append(item)
     else:
         item["model"] = model
+    if compiled:  # Hailo / Kria DPU: the plugin's backend and device, chosen by the suffix
+        for key in ("backend", "device", "delegate", "gpu_precision"):
+            item.pop(key, None)
     save_items(project, "agents", items)
     return item

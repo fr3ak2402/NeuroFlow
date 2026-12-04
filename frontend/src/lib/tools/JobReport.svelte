@@ -20,7 +20,7 @@
 
   // the new agent: <agent>_int8, or _int8_2, … if it exists
   const newName = $derived.by(() => {
-    const base = `${report.agent ?? 'agent'}_${report.method === 'qat' ? 'qat' : 'int8'}`;
+    const base = `${report.agent ?? 'agent'}_${job.tool === 'compile' ? (report.target ?? 'compiled') : report.method === 'qat' ? 'qat' : 'int8'}`;
     let name = base;
     for (let n = 2; agents.includes(name); n++) name = `${base}_${n}`;
     return name;
@@ -63,7 +63,8 @@
   }
 </script>
 
-{#if job.tool === 'quantize' && job.report}
+{#if (job.tool === 'quantize' || job.tool === 'compile') && job.report}
+  {@const compiled = job.tool === 'compile'}
   {@const classes = Object.entries(report.classes ?? {}) as [string, any][]}
   {@const good = report.agreement != null && report.agreement >= 0.995 && classes.every(([, c]) => c.iou == null || c.iou >= 0.9)}
   <div class="flex flex-col gap-4">
@@ -74,18 +75,20 @@
           <button class="btn-ghost" disabled={busy || !!applied} onclick={() => useModel(true)}>
             <Plus class="size-4" />Add agent “{newName}”
           </button>
-          <button class="btn-ghost" disabled={busy || !!applied} onclick={() => useModel(false)}>
-            <Replace class="size-4" />Use in “{report.agent}”
-          </button>
+          {#if job.tool !== 'compile'}
+            <button class="btn-ghost" disabled={busy || !!applied} onclick={() => useModel(false)}>
+              <Replace class="size-4" />Use in “{report.agent}”
+            </button>
+          {/if}
         </div>
       {/if}
     </div>
     {#if applied}
       <p class="flex items-center gap-2 text-sm text-emerald-400">
         <CircleCheck class="size-4" />{applied.text}
-        <a class="ml-auto inline-flex items-center gap-1.5 text-accent-400 hover:underline" href={`#/live?agent=${encodeURIComponent(applied.agent)}`}>
+        {#if job.tool !== 'compile'}<a class="ml-auto inline-flex items-center gap-1.5 text-accent-400 hover:underline" href={`#/live?agent=${encodeURIComponent(applied.agent)}`}>
           <Radio class="size-3.5" />Try it in the live view
-        </a>
+        </a>{/if}
       </p>
     {/if}
     {#if problem}<p class="text-sm text-rose-400">{problem}</p>{/if}
@@ -104,17 +107,31 @@
           from {megabytes(report.model_bytes)}{report.model_bytes && report.output_bytes ? ` · ${(report.model_bytes / report.output_bytes).toFixed(1)}× smaller` : ''}
         </div>
       </div>
-      <div class="rounded-lg border border-ink-700/70 bg-ink-900/60 p-3">
-        <div class="label">Method</div>
-        <div class="mt-1 text-xl text-ink-100">{report.method === 'qat' ? 'QAT' : 'Post-training'}</div>
-        <div class="text-[11px] text-ink-500">
-          {report.calibration} inputs{report.target_inputs != null ? ` (${report.target_inputs} with targets)` : ''} · {report.validation} compared
+      {#if compiled}
+        <div class="rounded-lg border border-ink-700/70 bg-ink-900/60 p-3">
+          <div class="label">Target</div>
+          <div class="mt-1 truncate text-xl text-ink-100" title={report.target_label}>{report.target_label}</div>
+          <div class="truncate text-[11px] text-ink-500" title={report.compiler_python}>{report.compiler} {report.compiler_version ?? ''}</div>
         </div>
-      </div>
+      {:else}
+        <div class="rounded-lg border border-ink-700/70 bg-ink-900/60 p-3">
+          <div class="label">Method</div>
+          <div class="mt-1 text-xl text-ink-100">{report.method === 'qat' ? 'QAT' : 'Post-training'}</div>
+          <div class="text-[11px] text-ink-500">
+            {report.calibration} inputs{report.target_inputs != null ? ` (${report.target_inputs} with targets)` : ''} · {report.validation} compared
+          </div>
+        </div>
+      {/if}
       <div class="rounded-lg border border-ink-700/70 bg-ink-900/60 p-3">
         <div class="label">Time</div>
         <div class="mt-1 font-mono text-xl text-ink-100">{report.seconds} s</div>
-        <div class="text-[11px] text-ink-500">{report.int8_io ? 'int8' : 'float32'} inputs / outputs</div>
+        <div class="text-[11px] text-ink-500">
+          {#if compiled}
+            {report.calibration} inputs · {report.validation} compared{report.dpu_subgraphs != null ? ` · ${report.dpu_subgraphs} DPU subgraph${report.dpu_subgraphs === 1 ? '' : 's'}` : ''}
+          {:else}
+            {report.int8_io ? 'int8' : 'float32'} inputs / outputs
+          {/if}
+        </div>
       </div>
     </div>
 
@@ -182,9 +199,24 @@
     {#if !good && report.agreement != null}
       <p class="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-200 light:text-amber-800">
         <CircleAlert class="mt-0.5 size-4 shrink-0" />
-        {report.method === 'qat'
-          ? 'The int8 model still differs from the float model: more recordings, inputs or epochs help.'
-          : 'The int8 model differs clearly from the float model: try quantization aware training (QAT).'}
+        {compiled
+          ? 'The compiled model differs clearly from the float model: more calibration inputs or a higher optimization level help.'
+          : report.method === 'qat'
+            ? 'The int8 model still differs from the float model: more recordings, inputs or epochs help.'
+            : 'The int8 model differs clearly from the float model: try quantization aware training (QAT).'}
+      </p>
+    {/if}
+
+    {#if compiled && (report.notes ?? []).length}
+      <ul class="flex flex-col gap-1.5">
+        {#each report.notes as note (note)}
+          <li class="flex items-start gap-2 text-sm text-ink-300"><CircleAlert class="mt-0.5 size-4 shrink-0 text-amber-400" />{note}</li>
+        {/each}
+      </ul>
+    {/if}
+    {#if compiled && report.agent_model}
+      <p class="text-xs text-ink-500">
+        Runs on the board with the openNVE plugin {report.target === 'kria' ? 'vitis' : 'hailo'}: copy the model and the agent there.
       </p>
     {/if}
 

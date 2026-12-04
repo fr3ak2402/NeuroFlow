@@ -34,6 +34,7 @@
     POST /api/benchmarks/keep           keep a benchmark job as benchmarks/<computer>_<name>_<date>.json
     POST /api/benchmarks/label          own label of a kept benchmark
     GET  /api/benchmarks/download?id=   a benchmark as JSON, to import on another computer
+    GET  /api/tools/compile/status      Linux x86_64 and the Hailo / Vitis AI compilers (opennve compile)
     GET  /api/plugins                   openNVE plugins: installed (version, errors) and installable
     GET  /api/settings                  settings of the user (theme, ...)
     PUT  /api/settings                  change them
@@ -543,6 +544,16 @@ def create_app(project: Project) -> FastAPI:
     @app.get("/api/tools")
     def tool_list():
         return tools.TOOLS
+
+    @app.get("/api/tools/compile/status")
+    def compile_status():
+        """Linux x86_64? and the Hailo / Vitis AI compilers openNVE finds (opennve compile --status)."""
+        try:
+            from opennve.agents import compiler_status
+        except ImportError:
+            return {"available": False, "native": False,
+                    "reason": "this openNVE cannot compile for Hailo or Kria yet: update openNVE (1.3 or newer)"}
+        return {"available": True, **compiler_status()}
 
     @app.post("/api/tools/command")
     def tool_command(body: dict = Body(...)):
