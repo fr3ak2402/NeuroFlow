@@ -4,6 +4,9 @@
 
 ### Workflows
 
+- The openNVE step **rain** in the workflow editor (icon, choices for *scope*) and a guide section
+  *Rain*: rainy blocks are dropped before any processing; thresholds calibrated with `opennve rain`
+  (needs openNVE 1.3).
 - The optional openNVE step **stereo** (two cameras) in the workflow editor, with icon and a
   guide section *Two cameras* (needs openNVE 1.3).
 
