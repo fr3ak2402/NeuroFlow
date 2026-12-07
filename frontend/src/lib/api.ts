@@ -49,9 +49,27 @@ export interface LiveSettings {
   detections?: boolean;
   pixels?: boolean;
   layout?: 'row' | 'column';
+  rain?: boolean;
+  rain_settings?: RainSettings | null;
 }
 
-export type LiveDisplay = Pick<LiveSettings, 'tiles' | 'detections' | 'pixels' | 'layout'>;
+export interface RainSettings {
+  min_rate: number | null;
+  min_coverage: number | null;
+  min_alignment: number | null;
+  min_streaks: number | null;
+  min_similarity: number | null;
+  min_motion: number | null;
+  max_angle: number | null;
+  min_verticality: number | null;
+  min_fall: number | null;
+  on_windows: number;
+  off_windows: number;
+  block_ms: number;
+  scope?: 'all' | 'camera';
+}
+
+export type LiveDisplay = Pick<LiveSettings, 'tiles' | 'detections' | 'pixels' | 'layout' | 'rain'>;
 
 export interface RecordingInfo {
   path: string;
@@ -179,6 +197,7 @@ export const api = {
   liveStop: () => request<LiveStatus>('POST', '/api/live/stop'),
   liveStatus: () => request<LiveStatus>('GET', '/api/live/status'),
   liveDisplay: (display: LiveDisplay) => request<LiveStatus>('POST', '/api/live/display', display),
+  liveRain: () => request<{ available: boolean; defaults: Partial<RainSettings> }>('GET', '/api/live/rain'),
   liveSeek: (position_s: number) => request<LiveStatus>('POST', '/api/live/seek', { position_s }),
   liveRecord: (path?: string, max_s?: number | null, only_targets = false) =>
     request<LiveStatus>('POST', '/api/live/record', { path: path || null, max_s: max_s || null, only_targets }),

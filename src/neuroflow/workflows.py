@@ -23,7 +23,8 @@ from .project import Project
 
 # parameters that name a configuration: the editor offers the names from the project files
 REFERENCES = {"frame": "frame", "agent": "agent", "cameras": "cameras"}
-CHOICES = {("write", "format"): ["csv", "jsonl", "hdf5"], ("windows", "align"): ["block", "first_event"]}
+CHOICES = {("write", "format"): ["csv", "jsonl", "hdf5"], ("windows", "align"): ["block", "first_event"],
+           ("rain", "scope"): ["all", "camera"]}
 
 PREVIEW_HUB: typing.Optional[Hub] = None  # set by the server
 
