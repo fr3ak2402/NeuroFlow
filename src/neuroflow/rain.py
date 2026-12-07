@@ -16,7 +16,8 @@ import typing
 import numpy as np
 
 DEFAULT_BLOCK_MS = 1000.0
-SETTINGS = ("min_rate", "min_coverage", "min_verticality", "min_fall", "on_windows", "off_windows")
+SETTINGS = ("min_rate", "min_coverage", "min_alignment", "min_streaks", "min_similarity", "min_motion", "max_angle",
+            "min_verticality", "min_fall", "on_windows", "off_windows")
 
 
 def available() -> bool:

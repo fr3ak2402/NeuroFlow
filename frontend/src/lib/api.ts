@@ -56,6 +56,11 @@ export interface LiveSettings {
 export interface RainSettings {
   min_rate: number | null;
   min_coverage: number | null;
+  min_alignment: number | null;
+  min_streaks: number | null;
+  min_similarity: number | null;
+  min_motion: number | null;
+  max_angle: number | null;
   min_verticality: number | null;
   min_fall: number | null;
   on_windows: number;

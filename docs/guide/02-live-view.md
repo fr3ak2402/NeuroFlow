@@ -24,7 +24,9 @@ Settings can be changed while the view runs.
 
 ## Rain detection
 
-The switch **Rain detection** (below the overlays) checks the events for rain, as the workflow step **rain** does (see [Workflows → Rain](workflows.md#rain); needs openNVE 1.3). **While it rains the agent pauses:** no detections and no target pixels, while the events are still shown. The box at the top right of the image says *Rain since … · agent paused* or *No rain*, with the values of the last block: **rate** (events per ms and megapixel), **cover** (share of the image with activity), **vertical** (vertical streaks) and **fall** (downward motion). A value reaching its threshold is shown brighter.
+The switch **Rain detection** (below the overlays) checks the events for rain, as the workflow step **rain** does (see [Workflows → Rain](workflows.md#rain); needs openNVE 1.3). **While it rains the agent pauses:** no detections and no target pixels, while the events are still shown. The box at the top right of the image says *Rain since … · agent paused* or *No rain*, with the values of the last block: **rate** (events per ms and megapixel), **cover** (share of the image with activity), **align** (how strongly one common direction dominates), **streaks** (similar streaks along it), **similar** (share of all objects that are such streaks), **motion** (falling along the streaks) and **angle** (of the streaks from vertical, slanted in the wind). A value reaching its threshold is shown brighter.
+
+Rain is recognized as **many similar streaks with one common direction that move together along it**, so rain slanted in the wind counts too; swaying grass has a common direction but does not move along it, insects are few compact objects.
 
 ![Rain in the live view](../live-rain.png)
 

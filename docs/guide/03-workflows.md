@@ -38,14 +38,17 @@ Without the stereo step nothing changes: both cameras are processed independentl
 
 ### Rain
 
-Add the step **rain** right after the source, and blocks with rain are dropped: no agent runs and nothing is written while it rains (needs openNVE 1.3). It needs no trained model. On an event camera rain gives many events everywhere in the image, as thin vertical streaks that fall downward, and the step measures exactly this per block:
+Add the step **rain** right after the source, and blocks with rain are dropped: no agent runs and nothing is written while it rains (needs openNVE 1.3). It needs no trained model. On an event camera a falling drop is a thin streak, and rain is many similar streaks everywhere in the image with one common direction (vertical, or slanted in the wind) that move together along it; insects, grass or noise are not. The step measures this:
 
 | Setting | Default | Meaning |
 |---|---|---|
-| **min_rate** | 20 | events per ms and megapixel (almost empty blocks are never rain) |
+| **min_rate** | 20 | events per ms and megapixel (almost empty periods are never rain) |
 | **min_coverage** | 0.4 | share of the image with activity: rain is everywhere, insects only in a few places |
-| **min_verticality** | 0.1 | vertical streaks, from -1 to 1 |
-| **min_fall** | 0.4 | downward motion, from -1 to 1 |
+| **min_alignment** | 0.3 | how strongly one common direction dominates (0 – 1) |
+| **min_streaks** | 20 | similar streaks along that direction (per slice and megapixel) |
+| **min_similarity** | 0.3 | share of all objects that are such streaks (0 – 1) |
+| **min_motion** | 0.4 | motion along the streaks, falling (-1 – 1) |
+| **max_angle** | 45 | largest angle of the streaks from vertical |
 | **period_ms** | 1000 | the step collects the blocks into periods of this length and judges each period (short blocks such as 40 ms are fine) |
 | **on_windows / off_windows** | 2 / 3 | rainy periods in a row before rain counts, dry periods before it stops (no flickering) |
 | **scope** | all | *all*: rain seen by one camera stops both; *camera*: each camera on its own |

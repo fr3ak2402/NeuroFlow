@@ -30,13 +30,18 @@
   let rainOn = $state(false);
   let rainAvailable = $state(false);
   let rainSettings = $state<RainSettings>({
-    min_rate: 20, min_coverage: 0.4, min_verticality: 0.1, min_fall: 0.4, on_windows: 2, off_windows: 3, block_ms: 1000, scope: 'all',
+    min_rate: 20, min_coverage: 0.4, min_alignment: 0.3, min_streaks: 20, min_similarity: 0.3, min_motion: 0.4, max_angle: 45,
+    min_verticality: null, min_fall: null, on_windows: 2, off_windows: 3, block_ms: 1000, scope: 'all',
   });
+  // the thresholds of the rain detection; max: the value must stay below (angle)
   const RAIN_FEATURES = [
-    { key: 'min_rate', feature: 'rate', short: 'rate', label: 'Event rate', hint: 'events per ms and megapixel', step: 1 },
-    { key: 'min_coverage', feature: 'coverage', short: 'cover', label: 'Coverage', hint: 'share of the image, 0 – 1', step: 0.05 },
-    { key: 'min_verticality', feature: 'verticality', short: 'vertical', label: 'Vertical streaks', hint: '-1 – 1', step: 0.05 },
-    { key: 'min_fall', feature: 'fall', short: 'fall', label: 'Falling', hint: 'downward motion, -1 – 1', step: 0.05 },
+    { key: 'min_rate', feature: 'rate', short: 'rate', label: 'Event rate', hint: 'events per ms and megapixel', step: 1, digits: 0, max: false },
+    { key: 'min_coverage', feature: 'coverage', short: 'cover', label: 'Coverage', hint: 'share of the image with activity, 0 – 1', step: 0.05, digits: 2, max: false },
+    { key: 'min_alignment', feature: 'alignment', short: 'align', label: 'Common direction', hint: 'how strongly one direction dominates, 0 – 1', step: 0.05, digits: 2, max: false },
+    { key: 'min_streaks', feature: 'streaks', short: 'streaks', label: 'Similar streaks', hint: 'streaks along the common direction per slice and megapixel', step: 5, digits: 0, max: false },
+    { key: 'min_similarity', feature: 'similarity', short: 'similar', label: 'Similarity', hint: 'share of the objects that are similar streaks, 0 – 1', step: 0.05, digits: 2, max: false },
+    { key: 'min_motion', feature: 'motion', short: 'motion', label: 'Falling along', hint: 'motion along the streaks, -1 – 1', step: 0.05, digits: 2, max: false },
+    { key: 'max_angle', feature: 'angle', short: 'angle', label: 'Max. angle (°)', hint: 'largest angle of the streaks from vertical', step: 5, digits: 0, max: true },
   ] as const;
 
   let status = $state<LiveStatus | null>(null);
@@ -680,12 +685,13 @@
               {/if}
             </div>
             {#if rainFeatures}
-              <div class="flex gap-2.5 font-mono text-[10px] tabular-nums">
+              <div class="grid grid-cols-4 gap-x-2.5 gap-y-0.5 font-mono text-[10px] tabular-nums">
                 {#each RAIN_FEATURES as item (item.key)}
-                  {@const value = rainFeatures[item.feature]}
+                  {@const value = rainFeatures[item.feature] ?? 0}
                   {@const limit = rain.thresholds[item.feature]}
-                  <span class={limit == null ? 'text-white/40' : value >= limit ? 'text-sky-200' : 'text-white/60'} title={`${item.label}: threshold ${limit ?? 'off'}`}>
-                    {item.short} {value.toFixed(item.feature === 'rate' ? 0 : 2)}
+                  {@const reached = limit != null && (item.max ? Math.abs(value) <= limit : value >= limit)}
+                  <span class={limit == null ? 'text-white/40' : reached ? 'text-sky-200' : 'text-white/60'} title={`${item.label}: threshold ${limit ?? 'off'}`}>
+                    {item.short} {value.toFixed(item.digits)}{item.max ? '°' : ''}
                   </span>
                 {/each}
               </div>
