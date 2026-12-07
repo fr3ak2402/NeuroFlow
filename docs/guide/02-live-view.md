@@ -22,6 +22,16 @@ Shows the events of a camera or a recording as images, with the tile grid and th
 
 Settings can be changed while the view runs.
 
+## Rain detection
+
+The switch **Rain detection** (below the overlays) checks the events for rain, as the workflow step **rain** does (see [Workflows → Rain](workflows.md#rain); needs openNVE 1.3). **While it rains the agent pauses:** no detections and no target pixels, while the events are still shown. The box at the top right of the image says *Rain since … · agent paused* or *No rain*, with the values of the last block: **rate** (events per ms and megapixel), **cover** (share of the image with activity), **vertical** (vertical streaks) and **fall** (downward motion). A value reaching its threshold is shown brighter.
+
+![Rain in the live view](../live-rain.png)
+
+The live view shows short windows, so it collects them into **blocks of one second** and judges every full block; *Blocks until rain* (2) and *Blocks until dry* (3) keep the state from flickering. The switch works at once, also while the view runs. The **Thresholds** (open them below the switch) apply with *Start* or *Apply settings*; an empty field switches a value off. Find good thresholds for your camera with recordings with and without rain (`opennve rain --rain … --dry …`, see [Workflows → Rain](workflows.md#rain)); with a recording in the live view you see at once when the detection reacts.
+
+When you record only the target pixels, nothing is recorded while it rains.
+
 ## Start, stop and the position in a recording
 
 **Start** begins, **Stop** ends. For recordings a slider below the image shows the position:

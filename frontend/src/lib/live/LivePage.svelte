@@ -1,8 +1,8 @@
 <script lang="ts">
   import PageHeader from '../ui/PageHeader.svelte';
   import { onMount } from 'svelte';
-  import { Camera, Circle, CircleAlert, CircleStop, Columns2, FileVideo, FolderOpen, Link2, Play, RefreshCw, Radio, Rows2, SkipBack, Square } from '@lucide/svelte';
-  import { api, liveStream, type Cameras, type LiveSettings, type LiveStatus, type ProjectInfo, type RecordingInfo } from '../api';
+  import { Camera, Circle, CircleAlert, CircleStop, CloudRain, Columns2, FileVideo, FolderOpen, Link2, Play, RefreshCw, Radio, Rows2, SkipBack, Square } from '@lucide/svelte';
+  import { api, liveStream, type Cameras, type LiveSettings, type LiveStatus, type ProjectInfo, type RainSettings, type RecordingInfo } from '../api';
   import Stat from '../ui/Stat.svelte';
   import Toggle from '../ui/Toggle.svelte';
 
@@ -26,6 +26,18 @@
   let tiles = $state(true);
   let detections = $state(true);
   let pixels = $state(true);
+  // rain detection (openNVE 1.3): while it rains the agent pauses
+  let rainOn = $state(false);
+  let rainAvailable = $state(false);
+  let rainSettings = $state<RainSettings>({
+    min_rate: 20, min_coverage: 0.4, min_verticality: 0.1, min_fall: 0.4, on_windows: 2, off_windows: 3, block_ms: 1000, scope: 'all',
+  });
+  const RAIN_FEATURES = [
+    { key: 'min_rate', feature: 'rate', short: 'rate', label: 'Event rate', hint: 'events per ms and megapixel', step: 1 },
+    { key: 'min_coverage', feature: 'coverage', short: 'cover', label: 'Coverage', hint: 'share of the image, 0 – 1', step: 0.05 },
+    { key: 'min_verticality', feature: 'verticality', short: 'vertical', label: 'Vertical streaks', hint: '-1 – 1', step: 0.05 },
+    { key: 'min_fall', feature: 'fall', short: 'fall', label: 'Falling', hint: 'downward motion, -1 – 1', step: 0.05 },
+  ] as const;
 
   let status = $state<LiveStatus | null>(null);
 
@@ -36,6 +48,17 @@
   let dragging = $state<number | null>(null);
   let playing = $state<string | null>(null); // the recording the running view plays
   let header = $state<Record<string, any>>({});
+  const rain = $derived((header.rain ?? null) as null | {
+    raining: boolean;
+    features: Record<string, Record<string, number>>;
+    thresholds: Record<string, number | null>;
+    blocks: number;
+    rainy_blocks: number;
+    since_s: number | null;
+    block_ms: number;
+  });
+  // the features of the last block (the first camera that has one)
+  const rainFeatures = $derived(rain ? (Object.values(rain.features ?? {})[0] ?? null) : null);
   let busy = $state(false);
   let message = $state<string | null>(null);
   let canvas: HTMLCanvasElement | undefined = $state();
@@ -159,7 +182,10 @@
       const [, model, serial] = camera.split(':');
       source = { camera: { model, serial: serial || null } };
     }
-    return { source, window_ms: windowMs || null, frame: frame || null, agent: agent || null, tiles, detections, pixels, layout };
+    const rainPart = rainAvailable
+      ? { rain: rainOn, rain_settings: { ...rainSettings, scope: rainSettings.scope ?? 'all' } }
+      : {};
+    return { source, window_ms: windowMs || null, frame: frame || null, agent: agent || null, tiles, detections, pixels, layout, ...rainPart };
   }
 
   async function start() {
@@ -177,7 +203,7 @@
   }
 
   // overlays change at once, without restarting the view
-  async function display(change: { tiles?: boolean; detections?: boolean; pixels?: boolean; layout?: 'row' | 'column' }) {
+  async function display(change: { tiles?: boolean; detections?: boolean; pixels?: boolean; layout?: 'row' | 'column'; rain?: boolean }) {
     if (!running) return;
     try {
       await api.liveDisplay(change);
@@ -277,6 +303,13 @@
 
   onMount(() => {
     loadCameras();
+    api
+      .liveRain()
+      .then((answer) => {
+        rainAvailable = answer.available;
+        if (answer.available) rainSettings = { ...rainSettings, ...answer.defaults } as RainSettings;
+      })
+      .catch(() => (rainAvailable = false));
     const observer = new ResizeObserver(([entry]) => {
       box = { width: entry.contentRect.width, height: entry.contentRect.height };
     });
@@ -441,6 +474,54 @@
             </Toggle>
           </div>
         </div>
+        <div
+          class={['flex flex-col gap-2.5 rounded-lg border border-ink-700/70 bg-ink-900/50 p-3', !rainAvailable && 'opacity-50']}
+          title={rainAvailable ? '' : 'Needs openNVE 1.3 or newer (the step rain)'}
+        >
+          <Toggle bind:checked={rainOn} disabled={!rainAvailable} onchange={(on) => display({ rain: on })}>
+            <span class="flex items-center gap-2"><CloudRain class="size-3.5 text-sky-400" />Rain detection</span>
+          </Toggle>
+          <p class="text-[11px] leading-snug text-ink-500">
+            {rainAvailable
+              ? `Judges blocks of ${rainSettings.block_ms / 1000} s; while it rains the agent pauses.`
+              : 'Needs openNVE 1.3 or newer (the step rain).'}
+          </p>
+          {#if rainAvailable}
+            <details class="group text-xs text-ink-300">
+              <summary class="cursor-pointer select-none text-ink-400 hover:text-ink-200">Thresholds</summary>
+              <div class="mt-2 flex flex-col gap-2">
+                {#each RAIN_FEATURES as item (item.key)}
+                  <label class="flex items-center justify-between gap-2" title={item.hint}>
+                    <span>{item.label}</span>
+                    <input
+                      class="field w-20 py-1 text-right font-mono text-xs"
+                      type="number"
+                      step={item.step}
+                      placeholder="off"
+                      bind:value={rainSettings[item.key]}
+                    />
+                  </label>
+                {/each}
+                <label class="flex items-center justify-between gap-2" title="Rainy blocks in a row before rain counts">
+                  <span>Blocks until rain</span>
+                  <input class="field w-20 py-1 text-right font-mono text-xs" type="number" min="1" bind:value={rainSettings.on_windows} />
+                </label>
+                <label class="flex items-center justify-between gap-2" title="Dry blocks in a row before rain stops">
+                  <span>Blocks until dry</span>
+                  <input class="field w-20 py-1 text-right font-mono text-xs" type="number" min="1" bind:value={rainSettings.off_windows} />
+                </label>
+                <label class="flex items-center justify-between gap-2">
+                  <span>Block (ms)</span>
+                  <input class="field w-20 py-1 text-right font-mono text-xs" type="number" min="100" step="100" bind:value={rainSettings.block_ms} />
+                </label>
+                <p class="text-[11px] leading-snug text-ink-500">
+                  Empty: not used. A block is rainy when every value is reached. Calibrate with
+                  <span class="font-mono">opennve rain --rain … --dry …</span>; changes apply with Start / Apply settings.
+                </p>
+              </div>
+            </details>
+          {/if}
+        </div>
       </section>
 
       {#if kind === 'camera'}
@@ -581,6 +662,34 @@
         {#if recordingNow}
           <div class="absolute top-4 left-4 z-10 flex items-center gap-2 rounded-full bg-black/60 px-3 py-1 font-mono text-xs text-white backdrop-blur">
             <span class="size-2 animate-pulse rounded-full bg-rose-500"></span>REC {clockText(recordingNow.seconds)}
+          </div>
+        {/if}
+        {#if rain}
+          <div
+            class={[
+              'absolute top-4 right-4 z-10 flex flex-col items-end gap-1 rounded-xl px-3 py-2 text-xs backdrop-blur',
+              rain.raining ? 'bg-sky-500/25 text-sky-50 ring-1 ring-sky-400/60' : 'bg-black/55 text-white/80',
+            ]}
+          >
+            <div class="flex items-center gap-1.5 font-medium">
+              <CloudRain class={['size-4', rain.raining ? 'text-sky-300' : 'text-white/50']} />
+              {#if rain.raining}
+                Rain{rain.since_s != null && header.position_s != null ? ` since ${clock(rain.since_s)}` : ''} · agent paused
+              {:else}
+                {rain.blocks ? 'No rain' : 'Rain detection: first block…'}
+              {/if}
+            </div>
+            {#if rainFeatures}
+              <div class="flex gap-2.5 font-mono text-[10px] tabular-nums">
+                {#each RAIN_FEATURES as item (item.key)}
+                  {@const value = rainFeatures[item.feature]}
+                  {@const limit = rain.thresholds[item.feature]}
+                  <span class={limit == null ? 'text-white/40' : value >= limit ? 'text-sky-200' : 'text-white/60'} title={`${item.label}: threshold ${limit ?? 'off'}`}>
+                    {item.short} {value.toFixed(item.feature === 'rate' ? 0 : 2)}
+                  </span>
+                {/each}
+              </div>
+            {/if}
           </div>
         {/if}
         <div bind:this={viewport} class="relative flex min-h-0 min-w-0 flex-1 items-center justify-center">

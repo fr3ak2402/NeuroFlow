@@ -168,7 +168,13 @@ class LiveSettings:
     detections: frame the tiles the agent selected (yellow).
     pixels: colour the target pixels of a segmentation agent (pink).
     layout: several cameras "row" (side by side) or "column" (one above the other).
-    tiles, detections, pixels and layout can be changed while the view runs (LiveManager.display).
+    rain: detect rain (opennve.events.rain): the windows are judged in blocks of about a second;
+        while it rains the agent does not run (no detections), the header says so.
+    rain_settings: thresholds (min_rate, min_coverage, min_verticality, min_fall, on_windows,
+        off_windows; null: not used), block_ms and scope ("all" or "camera") of the rain
+        detection (None: the defaults of openNVE).
+    tiles, detections, pixels, layout and rain can be changed while the view runs
+    (LiveManager.display).
     """
 
     source: dict
@@ -179,6 +185,8 @@ class LiveSettings:
     detections: bool = True
     pixels: bool = True
     layout: str = "row"
+    rain: bool = False
+    rain_settings: typing.Optional[dict] = None
 
     @classmethod
     def from_dict(cls, data: dict) -> "LiveSettings":
@@ -200,6 +208,12 @@ class LiveSettings:
             raise ValueError(f"layout must be {' or '.join(LAYOUTS)}")
         if settings.window_ms is not None and not settings.window_ms > 0:
             raise ValueError("window_ms must be positive")
+        if not isinstance(settings.rain, bool):
+            raise ValueError("rain is true or false")
+        from . import rain
+
+        if settings.rain or (settings.rain_settings and rain.available()):
+            settings.rain_settings = rain.check_settings(settings.rain_settings)
         return settings
 
 
@@ -425,6 +439,7 @@ class LiveSession:
         self.recorder: typing.Optional[Recorder] = None
         self.last_recording: typing.Optional[dict] = None
         self.synchronized: typing.Optional[bool] = None  # several cameras: sync primary and secondaries
+        self.rain = None  # RainMonitor while the rain detection is on
 
     def _label(self) -> str:
         source = self.settings.source
@@ -595,6 +610,17 @@ class LiveSession:
             agent = opennve.Agent(agent_config).load()
         return frame_config, agent
 
+    def _rain_monitor(self):
+        """The RainMonitor while the rain detection is on (made when it is switched on)."""
+        if not self.settings.rain:
+            self.rain = None
+            return None
+        if self.rain is None:
+            from .rain import RainMonitor
+
+            self.rain = RainMonitor(self.settings.rain_settings)
+        return self.rain
+
     def _groups(self, source):
         """([window or None per camera], same time) until the source ends."""
         if isinstance(source, Cameras):
@@ -678,10 +704,17 @@ class LiveSession:
                     if recorder.full:  # the maximum length: stop and close the file
                         self.stop_recording()
                 began = time.perf_counter()
+                monitor = self._rain_monitor()
+                if monitor is not None:
+                    for name, item in zip(names, windows):
+                        if item is not None:
+                            monitor.add(name or "", item)
                 images, parts_values = [], []
                 for index, (name, item) in enumerate(zip(names, windows)):
                     size = source.size(name) if multi else (window.width, window.height)
-                    image, values, result, engines[index] = self._render(item, engines.get(index), frame_config, agent, size)
+                    paused = monitor is not None and monitor.raining(name or "")
+                    image, values, result, engines[index] = self._render(item, engines.get(index), frame_config,
+                                                                         None if paused else agent, size)
                     images.append(image)
                     parts_values.append(values)
                     if recorder is not None and recorder.targets is not None and item is not None:
@@ -713,6 +746,8 @@ class LiveSession:
                         for label, count in values.get("labels", {}).items():
                             labels[label] = labels.get(label, 0) + count
                     header["labels"] = labels
+                if monitor is not None:
+                    header["rain"] = monitor.status([name or "" for name in names])
                 if multi:
                     header["cameras"] = [
                         {"name": name, **part, **values, "role": source.roles.get(name),
@@ -820,20 +855,29 @@ class LiveManager:
                 self.session.stop_recording()
         return self.status()
 
-    DISPLAY = ("tiles", "detections", "pixels", "layout")
+    DISPLAY = ("tiles", "detections", "pixels", "layout", "rain")
 
     def display(self, changes: dict) -> dict:
-        """Changes what is drawn (tiles, detections, pixels) and the layout of several cameras
-        without restarting the view."""
+        """Changes what is drawn (tiles, detections, pixels), the layout of several cameras and the
+        rain detection (on / off) without restarting the view."""
         unknown = set(changes) - set(self.DISPLAY)
         if unknown:
             raise ValueError(f"only {', '.join(self.DISPLAY)} can be changed while the view runs, not {', '.join(sorted(unknown))}")
         if any(not isinstance(value, bool) for key, value in changes.items() if key != "layout"):
-            raise ValueError("tiles, detections and pixels are true or false")
+            raise ValueError("tiles, detections, pixels and rain are true or false")
+        if changes.get("rain"):
+            from . import rain
+
+            if not rain.available():
+                raise ValueError("rain detection needs openNVE 1.3 or newer (the step rain): update openNVE")
         if "layout" in changes and changes["layout"] not in LAYOUTS:
             raise ValueError(f"layout must be {' or '.join(LAYOUTS)}")
         with self._lock:
             if self.session is not None:
+                if changes.get("rain") and self.session.settings.rain_settings is None:
+                    from . import rain
+
+                    self.session.settings.rain_settings = rain.check_settings(None)
                 for key, value in changes.items():
                     setattr(self.session.settings, key, value)
         return self.status()

@@ -12,6 +12,10 @@
 
 ### Live view
 
+- **Rain detection** (switch below the overlays, needs openNVE 1.3): the windows are judged in
+  blocks of a second with the features of the workflow step rain; while it rains the agent pauses.
+  A box on the image shows the state and the values of the last block; thresholds, blocks until
+  rain / dry and the block length can be set.
 - Slower recording speed **0.1×** (slow motion). A window is shown when its start is due, so the
   first window after Start or a jump appears at once; the slider reacts at once at low speeds.
 

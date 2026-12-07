@@ -11,7 +11,8 @@
     GET  /api/cameras                   connected and configured cameras
     POST /api/live/start                start the live view (see live.LiveSettings)
     POST /api/live/stop                 stop it
-    POST /api/live/display              show or hide tile grid, detected tiles, target pixels (while running)
+    POST /api/live/display              show or hide tile grid, detected tiles, target pixels, rain detection (while running)
+    GET  /api/live/rain                 rain detection available? default thresholds
     POST /api/live/seek                 jump to a position of the running recording ({"position_s": ...})
     GET  /api/recordings/info?path=     length, size and resolution of a recording
     POST /api/live/record               record the camera to an HDF5 file ({"path", "max_s"}); /stop ends it
@@ -352,6 +353,13 @@ def create_app(project: Project) -> FastAPI:
             return live.display(changes)
         except ValueError as error:
             raise fail(error)
+
+    @app.get("/api/live/rain")
+    def live_rain():
+        """Whether openNVE can detect rain, and its default thresholds."""
+        from . import rain
+
+        return {"available": rain.available(), "defaults": rain.defaults()}
 
     @app.post("/api/live/record")
     def live_record(body: dict = Body(default={})):
