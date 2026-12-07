@@ -46,10 +46,11 @@ Add the step **rain** right after the source, and blocks with rain are dropped: 
 | **min_coverage** | 0.4 | share of the image with activity: rain is everywhere, insects only in a few places |
 | **min_verticality** | 0.1 | vertical streaks, from -1 to 1 |
 | **min_fall** | 0.4 | downward motion, from -1 to 1 |
-| **on_windows / off_windows** | 2 / 3 | rainy blocks in a row before rain counts, dry blocks before it stops (no flickering) |
+| **period_ms** | 1000 | the step collects the blocks into periods of this length and judges each period (short blocks such as 40 ms are fine) |
+| **on_windows / off_windows** | 2 / 3 | rainy periods in a row before rain counts, dry periods before it stops (no flickering) |
 | **scope** | all | *all*: rain seen by one camera stops both; *camera*: each camera on its own |
 
-A block counts as rainy when every threshold is reached. The log of the run says when rain started and stopped, and the statistics show how many blocks were dropped for rain.
+A period counts as rainy when every threshold is reached; until the next period the blocks follow its state. The log of the run says when rain started and stopped, and the statistics show how many blocks were dropped for rain.
 
 **Calibrate the thresholds** with your own recordings, because the values depend on the camera, the lens and how far away the drops are. In a terminal with the Python of NeuroFlow:
 
@@ -57,7 +58,7 @@ A block counts as rainy when every threshold is reached. The log of the run says
 opennve rain --rain "data/rain/*.h5" --dry "data/dry/*.h5" --block-ms 1000
 ```
 
-It shows the values of both kinds of recording and suggests thresholds that separate them, as a step to copy into the settings of **rain**. Use the same block length as in the source of the workflow.
+It shows the values of both kinds of recording and suggests thresholds that separate them, as a step to copy into the settings of **rain**. Use `--block-ms` with the `period_ms` of the step (1000).
 
 ## Running
 
