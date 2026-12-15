@@ -386,6 +386,8 @@ class Cameras:
         self.configs = configs
         self.roles = {config.name: clock_role(config) for config in configs}
         self.cameras = opennve.open_cameras(configs)
+        # sensor size per camera (EventCamera.resolution asks the device, so only once)
+        self.sizes = {name: tuple(camera.resolution) for name, camera in self.cameras.items()}
 
     @property
     def synchronized(self) -> bool:
@@ -394,8 +396,8 @@ class Cameras:
         return roles.count("primary") == 1 and roles.count("secondary") == len(roles) - 1
 
     def size(self, name: str) -> tuple[int, int]:
-        camera = self.cameras[name]
-        return camera.width, camera.height
+        """(width, height) of the camera's sensor."""
+        return self.sizes[name]
 
     def __enter__(self) -> "Cameras":
         return self
