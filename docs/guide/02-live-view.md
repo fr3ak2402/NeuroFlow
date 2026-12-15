@@ -22,6 +22,10 @@ Shows the events of a camera or a recording as images, with the tile grid and th
 
 Settings can be changed while the view runs.
 
+## Maximum event rate
+
+With a camera as the source, **Max. event rate** (million events per second) limits how many events each camera sends. The limit works in the sensor (its Event Rate Controller): above it the camera drops events itself, evenly over the image, before they go over USB. Use it when the scene is so busy (wind, rain, flickering light) that the computer falls behind, or to compare how an agent copes with fewer events. A change applies at once, also while the view runs; an empty field goes back to the `rate_limiter` of cameras.json (none by default). Models with a rate limiter: SE1-S4, EVK4, EVK3 HD; for other models the field says so. *Events / s* below the image shows the rate that arrives.
+
 ## Rain detection
 
 The switch **Rain detection** (below the overlays) checks the events for rain, as the workflow step **rain** does (see [Workflows → Rain](workflows.md#rain); needs openNVE 1.3). **While it rains the agent pauses:** no detections and no target pixels, while the events are still shown. The box at the top right of the image says *Rain since … · agent paused* or *No rain*, with the values of the last block: **rate** (events per ms and megapixel), **cover** (share of the image with activity), **align** (how strongly one common direction dominates), **streaks** (similar streaks along it), **similar** (share of all objects that are such streaks), **motion** (falling along the streaks) and **angle** (of the streaks from vertical, slanted in the wind). A value reaching its threshold is shown brighter.

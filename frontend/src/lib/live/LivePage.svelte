@@ -19,6 +19,8 @@
   let loop = $state(true);
   let speed = $state(1);
   let windowMs = $state<number | null>(40);
+  // cameras: the most events per second (millions) each camera sends (Event Rate Controller of the sensor)
+  let maxRate = $state<number | null>(null);
   let frame = $state('');
   // #/live?agent=name (from the configuration page)
   const linked = new URLSearchParams(location.hash.split('?')[1] ?? '');
@@ -190,7 +192,8 @@
     const rainPart = rainAvailable
       ? { rain: rainOn, rain_settings: { ...rainSettings, scope: rainSettings.scope ?? 'all' } }
       : {};
-    return { source, window_ms: windowMs || null, frame: frame || null, agent: agent || null, tiles, detections, pixels, layout, ...rainPart };
+    const ratePart = kind === 'camera' ? { max_rate: maxRate || null } : {};
+    return { source, window_ms: windowMs || null, frame: frame || null, agent: agent || null, tiles, detections, pixels, layout, ...rainPart, ...ratePart };
   }
 
   async function start() {
@@ -208,7 +211,7 @@
   }
 
   // overlays change at once, without restarting the view
-  async function display(change: { tiles?: boolean; detections?: boolean; pixels?: boolean; layout?: 'row' | 'column'; rain?: boolean }) {
+  async function display(change: { tiles?: boolean; detections?: boolean; pixels?: boolean; layout?: 'row' | 'column'; rain?: boolean; max_rate?: number | null }) {
     if (!running) return;
     try {
       await api.liveDisplay(change);
@@ -444,6 +447,23 @@
               {/each}
             </div>
           {/if}
+          <label class="flex flex-col gap-1.5 text-sm text-ink-300" title="Event Rate Controller of the sensor: above this rate the camera drops events itself, before USB">
+            <span class="flex items-baseline justify-between">Max. event rate <span class="text-[11px] text-ink-500">million events / s</span></span>
+            <input
+              class="field"
+              type="number"
+              min="0.01"
+              step="0.5"
+              placeholder="as in cameras.json"
+              bind:value={maxRate}
+              onchange={() => display({ max_rate: maxRate || null })}
+            />
+            {#if cameraRunning && status?.max_rate != null && (status?.rate_limited?.length ?? 0) === 0}
+              <span class="text-[11px] text-amber-400">This camera model has no rate limiter.</span>
+            {:else}
+              <span class="text-[11px] leading-snug text-ink-500">Per camera, in the sensor: above it events are dropped. Changes apply at once; empty: as in cameras.json.</span>
+            {/if}
+          </label>
         {/if}
       </section>
 

@@ -12,6 +12,10 @@
 
 ### Live view
 
+- **Max. event rate** for cameras (million events per second): the Event Rate Controller of the
+  sensor drops events above it, before USB; changes apply while the view runs (with
+  neuromorphic-drivers that can change the rate limiter of a running SE1-S4), empty: as in
+  cameras.json.
 - **Rain detection** (switch below the overlays, needs openNVE 1.3): the windows are judged in
   blocks of a second with the features of the workflow step rain (many similar streaks with one
   common direction moving along it, also slanted rain); while it rains the agent pauses.

@@ -51,6 +51,7 @@ export interface LiveSettings {
   layout?: 'row' | 'column';
   rain?: boolean;
   rain_settings?: RainSettings | null;
+  max_rate?: number | null;
 }
 
 export interface RainSettings {
@@ -69,7 +70,7 @@ export interface RainSettings {
   scope?: 'all' | 'camera';
 }
 
-export type LiveDisplay = Pick<LiveSettings, 'tiles' | 'detections' | 'pixels' | 'layout' | 'rain'>;
+export type LiveDisplay = Pick<LiveSettings, 'tiles' | 'detections' | 'pixels' | 'layout' | 'rain' | 'max_rate'>;
 
 export interface RecordingInfo {
   path: string;
@@ -107,6 +108,8 @@ export interface LiveStatus {
   finished?: boolean;
   frames?: number;
   synchronized?: boolean | null;
+  max_rate?: number | null;
+  rate_limited?: string[];
   statistics: Record<string, unknown>;
 }
 
