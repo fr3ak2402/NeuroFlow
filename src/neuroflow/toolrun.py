@@ -217,8 +217,14 @@ def workflow_benchmark(request: dict) -> int:
     import inspect
 
     extra = {}
-    if "usage" in inspect.signature(opennve.benchmark_workflow).parameters:  # openNVE with usage measurement
+    parameters = inspect.signature(opennve.benchmark_workflow).parameters
+    if "usage" in parameters:  # openNVE with usage measurement
         extra["usage"] = bool(params.get("usage"))
+    if params.get("profile"):
+        if "profile" not in parameters:
+            say("error: this openNVE can not profile the steps (needs openNVE 1.3 with benchmark-workflow --profile)")
+            return 1
+        extra["profile"] = True
     report_data = opennve.benchmark_workflow(
         request["files"]["workflows"], params["workflow"], settings=settings or None, recording=params.get("recording"),
         precision=params.get("precision", "fp16"), cpus=params.get("cpus"), blocks=10 if params.get("quick") else None,
@@ -237,7 +243,7 @@ def workflow_benchmark(request: dict) -> int:
         for key in ("csv", "path"):
             if result.get(key):
                 result[key] = _relative(result[key], root)
-    for key in ("folder", "path"):
+    for key in ("folder", "path", "report"):
         if report_data.get(key):
             report_data[key] = _relative(report_data[key], root)
     report(report_data)

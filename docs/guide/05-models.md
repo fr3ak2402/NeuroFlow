@@ -125,10 +125,12 @@ Answers *which device setting is the fastest for my workflow on this computer?* 
 - **Fastest** setting and how much faster it is than the CPU.
 - **Table per setting:** time, tiles per second, speed compared with the CPU, **same events** (share of equal rows of the CSV written by the `write` step, compared with the CPU), **usage** (with *Measure CPU, GPU and RAM usage*: mean CPU, GPU and RAM while the workflow ran, as in [Benchmark](#benchmark)) and **tiles per device** (for `gpu+cpu` how the tiles were shared). *device not available* means the GPU or NPU was missing and the CPU did the work.
 - **Frames:** time to build a frame and its tiles. **Model alone:** the model on each device, as in [Benchmark](#benchmark).
-- **Steps of the workflow:** threads, items and time per step for each setting.
+- **Steps of the workflow:** threads, items and time per step for each setting. With **Profile the steps** also where each step spends its time: how busy it was (against waiting for items from the step before) and the functions that ran most, with their share of its busy time. Time in the model, numpy or OpenCV counts for the Python function that called it. This shows which part would gain from faster code and which is the model itself.
+  ![Profile of a workflow benchmark](../benchmark-profile.png)
+- **report.txt** (button below the report): everything as text, with the system, the time per step of each setting and the whole profiles. Send this file when you ask for help with the speed.
 - **Measured on:** the computer and the recording.
 
-The outputs of each setting and `benchmark.json` with everything are in `output/benchmark_<date>_<time>/`. Fewer *same events* than 100 % with the GPU is normal with `fp16`: the GPU rounds differently. The same as `opennve benchmark-workflow` in a terminal; needs openNVE 1.3.
+The outputs of each setting, `benchmark.json` and `report.txt` with everything are in `output/benchmark_<date>_<time>/` (with *Profile the steps* also `profile.txt` per setting). Fewer *same events* than 100 % with the GPU is normal with `fp16`: the GPU rounds differently. The same as `opennve benchmark-workflow` in a terminal; needs openNVE 1.3.
 
 ## Compare benchmarks
 
