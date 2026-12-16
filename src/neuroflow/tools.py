@@ -203,6 +203,8 @@ TOOLS: list[dict[str, typing.Any]] = [
              "flag": "--skip-model", "advanced": True},
             {"name": "usage", "label": "Measure CPU, GPU and RAM usage", "type": "bool", "default": False, "flag": "--usage",
              "help": "one sample per second while each setting runs"},
+            {"name": "profile", "label": "Profile the steps", "type": "bool", "default": False, "flag": "--profile",
+             "help": "where each step spends its time: the functions per step (needs openNVE 1.3)"},
             {"name": "cpus", "label": "CPU cores", "type": "int", "flag": "--cpus", "placeholder": "all", "advanced": True},
             {"name": "output", "label": "Output folder", "type": "text", "default": "output", "flag": "--output", "advanced": True,
              "help": "benchmark_<date>_<time>/ with the files of each setting and benchmark.json"},

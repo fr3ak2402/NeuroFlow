@@ -56,6 +56,9 @@ def test_tool_list_and_command(client):
         "workflow": "insects", "settings": ["cpu", "gpu+cpu"], "quick": True, "recording": "data/recording.h5"}}).json()
     assert answer["command"] == ("opennve benchmark-workflow config/workflows.json --workflow insects --settings cpu,gpu+cpu "
                                  "--recording data/recording.h5 --quick"), answer
+    answer = client.post("/api/tools/command", json={"tool": "workflow-benchmark", "params": {
+        "workflow": "insects", "settings": ["cpu"], "profile": True}}).json()
+    assert answer["command"].endswith("--settings cpu --profile"), answer
     assert client.post("/api/jobs", json={"tool": "nothing"}).status_code == 400
 
 

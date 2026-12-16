@@ -2,6 +2,12 @@
 
 ## [1.1.0] - unreleased
 
+### Models
+
+- **Workflow benchmark → Profile the steps**: where each step spends its time (busy against
+  waiting, the functions that ran most), per setting below the steps of the workflow; button
+  **report.txt** with the whole report as text (needs openNVE 1.3 with `--profile`).
+
 ### Workflows
 
 - The optional openNVE step **stereo** (two cameras) in the workflow editor, with icon and a

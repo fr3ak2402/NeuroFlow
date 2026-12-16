@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { ChevronDown, CircleAlert, CircleCheck, Cpu, Plus, Radio, Replace } from '@lucide/svelte';
-  import { toolsApi, type Job } from '../api';
+  import { ChevronDown, CircleAlert, CircleCheck, Cpu, Download, Plus, Radio, Replace } from '@lucide/svelte';
+  import { rawUrl, toolsApi, type Job } from '../api';
   import EvaluationReport from './EvaluationReport.svelte';
   import UsageBars from './UsageBars.svelte';
 
@@ -490,6 +490,31 @@
               {/each}
             </tbody>
           </table>
+          {#if r.profile?.groups}
+            <div class="mt-3 text-[10px] uppercase tracking-wider text-ink-500">Profile: where each step spends its time</div>
+            <div class="mt-1.5 flex flex-col gap-2.5">
+              {#each (r.steps ?? []).filter((step: any) => r.profile.groups[step.name]) as step (step.name)}
+                {@const group = r.profile.groups[step.name]}
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="w-28 shrink-0 truncate font-mono text-ink-200">{step.name}</span>
+                    <div class="h-1.5 w-32 overflow-hidden rounded-full bg-ink-800" title="busy against waiting for items">
+                      <div class="h-full rounded-full bg-accent-500" style={`width: ${group.busy * 100}%`}></div>
+                    </div>
+                    <span class="text-ink-400">busy {Math.round(group.busy * 100)} %</span>
+                  </div>
+                  {#each group.self.slice(0, 4) as row (row.file + row.function)}
+                    <div class="ml-30 flex gap-2 font-mono text-[11px]">
+                      <span class="w-12 shrink-0 text-right text-ink-300">{(row.share * 100).toFixed(1)} %</span>
+                      <span class="text-ink-200">{row.function}</span>
+                      <span class="truncate text-ink-500" title={row.file}>{row.file}</span>
+                    </div>
+                  {/each}
+                </div>
+              {/each}
+            </div>
+            <p class="mt-1.5 text-[11px] text-ink-500">Share of the busy time each function ran itself; the whole profile is in report.txt.</p>
+          {/if}
           {#if r.csv}<div class="mt-2 font-mono text-[11px] text-ink-500">{r.csv}</div>{/if}
         </details>
       {/each}
@@ -505,7 +530,14 @@
         <pre class="mt-2 overflow-x-auto font-mono text-[11px] leading-relaxed text-ink-300">{report.system.text}{report.recording ? `\n  recording   ${report.recording}` : ''}{`\n\nSettings: ${(report.settings ?? []).join(', ')} (GPU ${report.precision})`}</pre>
       </details>
     {/if}
-    {#if report.path}<div><span class="chip">{report.path}</span></div>{/if}
+    <div class="flex flex-wrap items-center gap-2">
+      {#if report.report}
+        <a class="btn-ghost" href={rawUrl(report.report, true)} download title="the whole report as text: system, times per step and the profiles">
+          <Download class="size-4" />report.txt
+        </a>
+      {/if}
+      {#if report.path}<span class="chip">{report.path}</span>{/if}
+    </div>
   </div>
 {:else if job.tool === 'evaluate' && job.report}
   <EvaluationReport {report} />
