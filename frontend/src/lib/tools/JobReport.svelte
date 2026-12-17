@@ -271,7 +271,7 @@
       </tr>
     </thead>
     <tbody>
-      {#each results as r (r.requested)}
+      {#each results as r, index (`${r.requested}:${index}`)}
         <tr class={['border-t border-ink-800 align-top', r.shares ? 'bg-ink-900/40' : '']}>
           <td class="py-2 font-mono whitespace-nowrap uppercase text-ink-200">{r.requested}</td>
           {#if r.error}
@@ -323,7 +323,7 @@
   {#if results.some((r) => r.shares && r.ms_per_input != null)}
     {@const single = results.filter((r) => !r.shares && r.ms_per_input != null)}
     {@const best = single.length ? single.reduce((a, b) => (a.ms_per_input <= b.ms_per_input ? a : b)) : null}
-    {#each results.filter((r) => r.shares && r.ms_per_input != null) as r (r.requested)}
+    {#each results.filter((r) => r.shares && r.ms_per_input != null) as r, index (`${r.requested}:${index}`)}
       {@const ran = String(r.device ?? '').split('+')}
       {@const missing = [...new Set(String(r.requested).split('+').filter((d, i) => d !== ran[i]))]}
       {#if missing.length}
@@ -437,19 +437,22 @@
               <thead>
                 <tr class="text-left text-[10px] uppercase tracking-wider text-ink-500">
                   <th class="font-medium">Device</th><th class="font-medium">Runs on</th>
+                  <th class="text-right font-medium">Batch</th>
                   <th class="text-right font-medium">ms / input</th><th class="text-right font-medium">inputs / s</th>
                   <th class="text-right font-medium">Agreement</th>
                   {#if modelUsage}<th class="font-medium">Usage</th>{/if}
                 </tr>
               </thead>
               <tbody>
-                {#each report.model as m (m.requested)}
+                <!-- one row per device and batch size (benchmark with several batch sizes) -->
+                {#each report.model as m, index (`${m.requested}:${m.batch_size ?? ''}:${index}`)}
                   <tr class="border-t border-ink-800">
                     <td class="py-1 font-mono uppercase text-ink-200">{m.requested}</td>
                     {#if m.error}
-                      <td colspan={modelUsage ? 5 : 4} class="py-1 text-rose-400">{m.error}</td>
+                      <td colspan={modelUsage ? 6 : 5} class="py-1 text-rose-400">{m.error}</td>
                     {:else}
                       <td class="py-1 text-ink-300">{m.device}</td>
+                      <td class="py-1 text-right font-mono text-ink-200">{m.batch_size ?? '–'}</td>
                       <td class="py-1 text-right font-mono text-ink-200">{m.ms_per_input.toFixed(2)}</td>
                       <td class="py-1 text-right font-mono text-ink-200">{Math.round(m.inputs_per_second).toLocaleString()}</td>
                       <td class="py-1 text-right font-mono text-ink-200">{percent(m.agreement, 2)}</td>

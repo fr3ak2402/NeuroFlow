@@ -11,6 +11,9 @@
   (`8,32,64,128`: each setting once per batch size; needs openNVE 1.3 with `--batch-size`).
 - **Workflow benchmark → GPU / NPU threads**: try several agent threads per accelerator
   (`2,3,4`; needs openNVE 1.3 with `--accelerator-threads`).
+- The report of a workflow benchmark with several batch sizes opened with "This page failed to
+  open" (each_key_duplicate): "Model alone" has one row per device and batch size, keyed by the
+  device only. It now has a Batch column and unique keys.
 
 ### Workflows
 
