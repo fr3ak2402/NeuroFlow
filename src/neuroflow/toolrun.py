@@ -192,7 +192,7 @@ def benchmark(request: dict) -> int:
     return 0
 
 
-def parse_batch_sizes(text) -> list[int]:
+def parse_batch_sizes(text, what: str = "batch sizes") -> list[int]:
     """"8, 32,64" -> [8, 32, 64]; empty: [] (the batch size of the agents). ValueError if not
     positive integers."""
     if text is None or (isinstance(text, str) and not text.strip()):
@@ -204,7 +204,7 @@ def parse_batch_sizes(text) -> list[int]:
         if not item:
             continue
         if not item.isdigit() or int(item) <= 0:
-            raise ValueError(f"batch sizes must be positive integers, comma separated, for instance 8,32,64: {text}")
+            raise ValueError(f"{what} must be positive integers, comma separated, for instance 8,32,64: {text}")
         if int(item) not in values:
             values.append(int(item))
     return values
@@ -223,11 +223,14 @@ def workflow_benchmark(request: dict) -> int:
     order = (["cpu"] if "cpu" in settings else []) + [item for item in settings if item != "cpu"]
     try:
         batch_sizes = parse_batch_sizes(params.get("batch_sizes"))
+        accelerator_threads = parse_batch_sizes(params.get("accelerator_threads"), "GPU / NPU threads")
     except ValueError as error:
         say(f"error: {error}")
         return 1
-    if batch_sizes:  # the runs are named "<setting> b<size>"
-        order = [f"{item} b{size}" for item in order for size in batch_sizes]
+    # the runs are named "<setting> b<size> t<threads>" (the cpu setting without threads)
+    order = [item + ("" if size is None else f" b{size}") + ("" if threads is None else f" t{threads}")
+             for item in order for size in (batch_sizes or [None])
+             for threads in ((accelerator_threads or [None]) if item != "cpu" else [None])]
 
     def progress(line: str) -> None:
         say(line)
@@ -255,6 +258,12 @@ def workflow_benchmark(request: dict) -> int:
             say("error: this openNVE can not try batch sizes (needs openNVE 1.3 with benchmark-workflow --batch-size)")
             return 1
         extra["batch_sizes"] = batch_sizes
+    if accelerator_threads:
+        if "accelerator_threads" not in parameters:
+            say("error: this openNVE can not try GPU / NPU threads (needs openNVE 1.3 with "
+                "benchmark-workflow --accelerator-threads)")
+            return 1
+        extra["accelerator_threads"] = accelerator_threads
     report_data = opennve.benchmark_workflow(
         request["files"]["workflows"], params["workflow"], settings=settings or None, recording=params.get("recording"),
         precision=params.get("precision", "fp16"), cpus=params.get("cpus"), blocks=10 if params.get("quick") else None,

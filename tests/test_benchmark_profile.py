@@ -96,3 +96,20 @@ def test_batch_sizes_job(project):
             time.sleep(0.2)
         assert data["state"] == "done", data.get("lines", [])[-15:]
         assert [result["setting"] for result in data["report"]["workflows"]] == ["cpu b4", "cpu b16"]
+
+
+def test_accelerator_threads_job(project):
+    if "accelerator_threads" not in inspect.signature(opennve.benchmark_workflow).parameters:
+        pytest.skip("this openNVE can not try accelerator threads")
+    with TestClient(create_app(Project.open(project))) as client:
+        job = client.post("/api/jobs", json={"tool": "workflow-benchmark", "params": {
+            "workflow": "insects", "settings": ["cpu"], "skip_model": True, "accelerator_threads": "2,3"}}).json()
+        end = time.time() + 120
+        while time.time() < end:
+            data = client.get(f"/api/jobs/{job['id']}").json()
+            if data["state"] not in ("queued", "running"):
+                break
+            time.sleep(0.2)
+        assert data["state"] == "done", data.get("lines", [])[-15:]
+        assert data["report"]["accelerator_threads"] == [2, 3]
+        assert [result["setting"] for result in data["report"]["workflows"]] == ["cpu"]
