@@ -498,10 +498,14 @@
                 <div>
                   <div class="flex items-center gap-2">
                     <span class="w-28 shrink-0 truncate font-mono text-ink-200">{step.name}</span>
-                    <div class="h-1.5 w-32 overflow-hidden rounded-full bg-ink-800" title="busy against waiting for items">
-                      <div class="h-full rounded-full bg-accent-500" style={`width: ${group.busy * 100}%`}></div>
-                    </div>
-                    <span class="text-ink-400">busy {Math.round(group.busy * 100)} %</span>
+                    {#if group.samples}
+                      <div class="h-1.5 w-32 overflow-hidden rounded-full bg-ink-800" title="busy against waiting for items">
+                        <div class="h-full rounded-full bg-accent-500" style={`width: ${group.busy * 100}%`}></div>
+                      </div>
+                      <span class="text-ink-400">busy {Math.round(group.busy * 100)} %</span>
+                    {:else}
+                      <span class="text-ink-500">too short to be sampled</span>
+                    {/if}
                   </div>
                   {#each group.self.slice(0, 4) as row (row.file + row.function)}
                     <div class="ml-30 flex gap-2 font-mono text-[11px]">
