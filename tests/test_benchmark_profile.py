@@ -70,3 +70,29 @@ def test_profile_job(project):
         assert not report["report"].startswith("/") and report["report"].endswith("report.txt")
         text = client.get("/api/files/raw", params={"path": report["report"], "download": True})
         assert text.status_code == 200 and "Profile:" in text.text and "== agent" in text.text
+
+
+def test_parse_batch_sizes():
+    from neuroflow.toolrun import parse_batch_sizes
+
+    assert parse_batch_sizes(None) == [] and parse_batch_sizes(" ") == []
+    assert parse_batch_sizes("8, 32,8,64") == [8, 32, 64]
+    for text in ("8,x", "0", "-4"):
+        with pytest.raises(ValueError):
+            parse_batch_sizes(text)
+
+
+def test_batch_sizes_job(project):
+    if "batch_sizes" not in inspect.signature(opennve.benchmark_workflow).parameters:
+        pytest.skip("this openNVE can not try batch sizes")
+    with TestClient(create_app(Project.open(project))) as client:
+        job = client.post("/api/jobs", json={"tool": "workflow-benchmark", "params": {
+            "workflow": "insects", "settings": ["cpu"], "skip_model": True, "batch_sizes": "4,16"}}).json()
+        end = time.time() + 120
+        while time.time() < end:
+            data = client.get(f"/api/jobs/{job['id']}").json()
+            if data["state"] not in ("queued", "running"):
+                break
+            time.sleep(0.2)
+        assert data["state"] == "done", data.get("lines", [])[-15:]
+        assert [result["setting"] for result in data["report"]["workflows"]] == ["cpu b4", "cpu b16"]

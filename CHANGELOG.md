@@ -7,6 +7,8 @@
 - **Workflow benchmark → Profile the steps**: where each step spends its time (busy against
   waiting, the functions that ran most), per setting below the steps of the workflow; button
   **report.txt** with the whole report as text (needs openNVE 1.3 with `--profile`).
+- **Workflow benchmark → Batch sizes**: try several batch sizes of the agents in one run
+  (`8,32,64,128`: each setting once per batch size; needs openNVE 1.3 with `--batch-size`).
 
 ### Workflows
 
