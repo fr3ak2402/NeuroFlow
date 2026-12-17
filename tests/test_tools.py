@@ -62,6 +62,9 @@ def test_tool_list_and_command(client):
     answer = client.post("/api/tools/command", json={"tool": "workflow-benchmark", "params": {
         "workflow": "insects", "settings": ["gpu"], "batch_sizes": "8,32,64"}}).json()
     assert answer["command"].endswith("--settings gpu --batch-size 8,32,64"), answer
+    answer = client.post("/api/tools/command", json={"tool": "workflow-benchmark", "params": {
+        "workflow": "insects", "settings": ["gpu"], "batch_sizes": "64", "accelerator_threads": "2,3"}}).json()
+    assert answer["command"].endswith("--batch-size 64 --accelerator-threads 2,3"), answer
     assert client.post("/api/jobs", json={"tool": "nothing"}).status_code == 400
 
 

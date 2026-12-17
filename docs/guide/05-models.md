@@ -127,6 +127,7 @@ Answers *which device setting is the fastest for my workflow on this computer?* 
 - **Frames:** time to build a frame and its tiles. **Model alone:** the model on each device, as in [Benchmark](#benchmark).
 - **Steps of the workflow:** threads, items and time per step for each setting. With **Profile the steps** also where each step spends its time: how busy it was (against waiting for items from the step before) and the functions that ran most, with their share of its busy time. Time in the model, numpy or OpenCV counts for the Python function that called it. This shows which part would gain from faster code and which is the model itself.
 - **Batch sizes:** for instance `8,32,64,128` runs each setting once per batch size (`gpu b8`, `gpu b32`, ...): how many tiles go to the model in one call. On a GPU, larger batches need fewer calls per frame; the table shows which one is fastest on this computer. Then set it as `batch_size` of the agent.
+- **GPU / NPU threads:** for instance `2,3,4` runs each GPU / NPU setting once per number of agent threads (`gpu t3`, ...). More threads prepare the next frames while the GPU computes. Then set the fastest as `accelerator_threads` of the agent step.
   ![Profile of a workflow benchmark](../benchmark-profile.png)
 - **report.txt** (button below the report): everything as text, with the system, the time per step of each setting and the whole profiles. Send this file when you ask for help with the speed.
 - **Measured on:** the computer and the recording.

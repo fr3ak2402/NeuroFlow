@@ -9,6 +9,8 @@
   **report.txt** with the whole report as text (needs openNVE 1.3 with `--profile`).
 - **Workflow benchmark → Batch sizes**: try several batch sizes of the agents in one run
   (`8,32,64,128`: each setting once per batch size; needs openNVE 1.3 with `--batch-size`).
+- **Workflow benchmark → GPU / NPU threads**: try several agent threads per accelerator
+  (`2,3,4`; needs openNVE 1.3 with `--accelerator-threads`).
 
 ### Workflows
 
