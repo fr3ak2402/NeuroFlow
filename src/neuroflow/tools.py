@@ -210,9 +210,9 @@ TOOLS: list[dict[str, typing.Any]] = [
              "help": "inputs per model call to try, comma separated: each setting runs once per batch size "
                      "(gpu b32, ...)"},
             {"name": "accelerator_threads", "label": "GPU / NPU threads", "type": "text", "flag": "--accelerator-threads",
-             "placeholder": "2, or 2,3,4",
+             "placeholder": "automatic, or 2,3,4",
              "help": "agent threads per GPU / NPU to try, comma separated: each setting with an accelerator runs "
-                     "once per value (gpu t3, ...)"},
+                     "once per value (gpu t3, ...); empty: automatic (2 to 4 with LiteRT 2.5)"},
             {"name": "cpus", "label": "CPU cores", "type": "int", "flag": "--cpus", "placeholder": "all", "advanced": True},
             {"name": "output", "label": "Output folder", "type": "text", "default": "output", "flag": "--output", "advanced": True,
              "help": "benchmark_<date>_<time>/ with the files of each setting and benchmark.json"},
