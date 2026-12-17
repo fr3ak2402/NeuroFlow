@@ -2,6 +2,14 @@
 
 ## [1.1.0] - unreleased
 
+### Dependencies
+
+- Frontend packages updated to their latest versions (Svelte 5.61, Vite 8.4.4, Svelte Flow 2.1,
+  Lucide 1.94, svelte-check 4.8.1, ...). TypeScript stays at 6.0.3: svelte-check supports
+  TypeScript 7 from 7.1 on, the latest release is 7.0.2.
+- Tested with the latest Python packages (FastAPI 0.168, Starlette 1.7, Uvicorn 0.58, Pillow 13,
+  pywebview, httpx 0.29).
+
 ### Models
 
 - **Workflow benchmark → Profile the steps**: where each step spends its time (busy against
