@@ -205,6 +205,10 @@ TOOLS: list[dict[str, typing.Any]] = [
              "help": "one sample per second while each setting runs"},
             {"name": "profile", "label": "Profile the steps", "type": "bool", "default": False, "flag": "--profile",
              "help": "where each step spends its time: the functions per step (needs openNVE 1.3)"},
+            {"name": "batch_sizes", "label": "Batch sizes", "type": "text", "flag": "--batch-size",
+             "placeholder": "as configured, or 8,32,64,128",
+             "help": "inputs per model call to try, comma separated: each setting runs once per batch size "
+                     "(gpu b32, ...)"},
             {"name": "cpus", "label": "CPU cores", "type": "int", "flag": "--cpus", "placeholder": "all", "advanced": True},
             {"name": "output", "label": "Output folder", "type": "text", "default": "output", "flag": "--output", "advanced": True,
              "help": "benchmark_<date>_<time>/ with the files of each setting and benchmark.json"},
