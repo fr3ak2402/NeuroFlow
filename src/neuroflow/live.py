@@ -951,7 +951,7 @@ class LiveManager:
             from . import rain
 
             if not rain.available():
-                raise ValueError("rain detection needs openNVE 1.3 or newer (the step rain): update openNVE")
+                raise ValueError("rain detection needs openNVE 2.0 or newer (the step rain): update openNVE")
         if "layout" in changes and changes["layout"] not in LAYOUTS:
             raise ValueError(f"layout must be {' or '.join(LAYOUTS)}")
         with self._lock:

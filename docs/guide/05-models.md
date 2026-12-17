@@ -132,7 +132,7 @@ Answers *which device setting is the fastest for my workflow on this computer?* 
 - **report.txt** (button below the report): everything as text, with the system, the time per step of each setting and the whole profiles. Send this file when you ask for help with the speed.
 - **Measured on:** the computer and the recording.
 
-The outputs of each setting, `benchmark.json` and `report.txt` with everything are in `output/benchmark_<date>_<time>/` (with *Profile the steps* also `profile.txt` per setting). Fewer *same events* than 100 % with the GPU is normal with `fp16`: the GPU rounds differently. The same as `opennve benchmark-workflow` in a terminal; needs openNVE 1.3.
+The outputs of each setting, `benchmark.json` and `report.txt` with everything are in `output/benchmark_<date>_<time>/` (with *Profile the steps* also `profile.txt` per setting). Fewer *same events* than 100 % with the GPU is normal with `fp16`: the GPU rounds differently. The same as `opennve benchmark-workflow` in a terminal; needs openNVE 2.0.
 
 ## Compare benchmarks
 
@@ -181,7 +181,7 @@ Answers *how good is the model on my data?* — like the evaluation of the old p
 
 ![Where on the sensor](../evaluation-maps.png)
 
-Events the workflow left out (filters, `require`, blocks without a detection) count as *not found*. If many found events are not in the recording, the report warns: then the CSV belongs to another recording or has another time base. The same as `opennve evaluate found.csv labeled.h5 --labels 2` in a terminal; needs openNVE 1.3.
+Events the workflow left out (filters, `require`, blocks without a detection) count as *not found*. If many found events are not in the recording, the report warns: then the CSV belongs to another recording or has another time base. The same as `opennve evaluate found.csv labeled.h5 --labels 2` in a terminal; needs openNVE 2.0.
 
 ## Check configuration
 

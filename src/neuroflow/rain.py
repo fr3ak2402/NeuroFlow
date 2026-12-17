@@ -21,7 +21,7 @@ SETTINGS = ("min_rate", "min_coverage", "min_alignment", "min_streaks", "min_sim
 
 
 def available() -> bool:
-    """Whether the installed openNVE can detect rain (openNVE 1.3 with the step rain)."""
+    """Whether the installed openNVE can detect rain (openNVE 2.0 with the step rain)."""
     try:
         import opennve.events.rain  # noqa: F401
     except ImportError:
@@ -42,7 +42,7 @@ def defaults() -> dict[str, typing.Any]:
 def check_settings(settings: typing.Optional[dict]) -> dict:
     """The settings of the rain detection (thresholds, block_ms, scope), checked; ValueError."""
     if not available():
-        raise ValueError("rain detection needs openNVE 1.3 or newer (the step rain): update openNVE")
+        raise ValueError("rain detection needs openNVE 2.0 or newer (the step rain): update openNVE")
     from opennve.events.rain import RainConfig
 
     settings = dict(settings or {})

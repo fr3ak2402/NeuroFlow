@@ -28,7 +28,7 @@ Each step in the list has a short description; plugins of openNVE add their own 
 
 ### Two cameras
 
-A **camera** step with two cameras (*Cameras*: `left, right`) processes both, each on its own: one output file per camera with `{camera}` in the path of **write**. Add the optional step **stereo** after **agent** to compare them (needs openNVE 1.3):
+A **camera** step with two cameras (*Cameras*: `left, right`) processes both, each on its own: one output file per camera with `{camera}` in the path of **write**. Add the optional step **stereo** after **agent** to compare them (needs openNVE 2.0):
 
 - it pairs the blocks of both cameras with the same time (with the sync cable: exactly the same);
 - **confirm** keeps only the insects both cameras saw — the others are left out by **require** and **label_events** after it;
@@ -38,7 +38,7 @@ Without the stereo step nothing changes: both cameras are processed independentl
 
 ### Rain
 
-Add the step **rain** right after the source, and blocks with rain are dropped: no agent runs and nothing is written while it rains (needs openNVE 1.3). It needs no trained model. On an event camera a falling drop is a thin streak, and rain is many similar streaks everywhere in the image with one common direction (vertical, or slanted in the wind) that move together along it; insects, grass or noise are not. The step measures this:
+Add the step **rain** right after the source, and blocks with rain are dropped: no agent runs and nothing is written while it rains (needs openNVE 2.0). It needs no trained model. On an event camera a falling drop is a thin streak, and rain is many similar streaks everywhere in the image with one common direction (vertical, or slanted in the wind) that move together along it; insects, grass or noise are not. The step measures this:
 
 | Setting | Default | Meaning |
 |---|---|---|

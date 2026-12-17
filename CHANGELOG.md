@@ -4,6 +4,9 @@
 
 ### Dependencies
 
+- The new benchmark, profile, rain and evaluation features need **openNVE 2.0** (the messages
+  and guides said 1.3, the version openNVE was going to have).
+
 - Frontend packages updated to their latest versions (Svelte 5.61, Vite 8.4.4, Svelte Flow 2.1,
   Lucide 1.94, svelte-check 4.8.1, ...). TypeScript stays at 6.0.3: svelte-check supports
   TypeScript 7 from 7.1 on, the latest release is 7.0.2.
@@ -14,11 +17,11 @@
 
 - **Workflow benchmark → Profile the steps**: where each step spends its time (busy against
   waiting, the functions that ran most), per setting below the steps of the workflow; button
-  **report.txt** with the whole report as text (needs openNVE 1.3 with `--profile`).
+  **report.txt** with the whole report as text (needs openNVE 2.0 with `--profile`).
 - **Workflow benchmark → Batch sizes**: try several batch sizes of the agents in one run
-  (`8,32,64,128`: each setting once per batch size; needs openNVE 1.3 with `--batch-size`).
+  (`8,32,64,128`: each setting once per batch size; needs openNVE 2.0 with `--batch-size`).
 - **Workflow benchmark → GPU / NPU threads**: try several agent threads per accelerator
-  (`2,3,4`; needs openNVE 1.3 with `--accelerator-threads`).
+  (`2,3,4`; needs openNVE 2.0 with `--accelerator-threads`).
 - The report of a workflow benchmark with several batch sizes opened with "This page failed to
   open" (each_key_duplicate): "Model alone" has one row per device and batch size, keyed by the
   device only. It now has a Batch column and unique keys.
@@ -27,9 +30,9 @@
 
 - The openNVE step **rain** in the workflow editor (icon, choices for *scope*) and a guide section
   *Rain*: rainy blocks are dropped before any processing; thresholds calibrated with `opennve rain`
-  (needs openNVE 1.3).
+  (needs openNVE 2.0).
 - The optional openNVE step **stereo** (two cameras) in the workflow editor, with icon and a
-  guide section *Two cameras* (needs openNVE 1.3).
+  guide section *Two cameras* (needs openNVE 2.0).
 
 ### Live view
 
@@ -37,7 +40,7 @@
   sensor drops events above it, before USB; changes apply while the view runs (with
   neuromorphic-drivers that can change the rate limiter of a running SE1-S4), empty: as in
   cameras.json.
-- **Rain detection** (switch below the overlays, needs openNVE 1.3): the windows are judged in
+- **Rain detection** (switch below the overlays, needs openNVE 2.0): the windows are judged in
   blocks of a second with the features of the workflow step rain (many similar streaks with one
   common direction moving along it, also slanted rain); while it rains the agent pauses.
   A box on the image shows the state and the values of the last block; thresholds, blocks until
@@ -49,7 +52,7 @@
 
 - New tool **Compile**: models for **Hailo** (`.hef`: Hailo-8L, 8, 10H, 15) and the **DPU of Kria
   boards** (`.xmodel`: KV260, KR260), quantized with recordings by the vendor's compiler (Hailo
-  Dataflow Compiler, Vitis AI 3.5) on Linux x86_64 (needs openNVE 1.3: `opennve compile`). The
+  Dataflow Compiler, Vitis AI 3.5) on Linux x86_64 (needs openNVE 2.0: `opennve compile`). The
   form shows which compilers were found (on macOS / Windows: why it is not possible there); the
   report compares the compiled model with the float model, lists notes for the DPU and adds the
   model as a new agent (without device and backend: the plugin chooses them).
@@ -59,7 +62,7 @@
 ### Benchmarks
 
 - **CPU, GPU and RAM usage** per device and setting (column *Usage*), optional with the checkbox
-  *Measure CPU, GPU and RAM usage* (needs openNVE 1.3; without psutil a hint).
+  *Measure CPU, GPU and RAM usage* (needs openNVE 2.0; without psutil a hint).
 - New page **Compare**: saved benchmarks of several computers side by side — chart per device or
   setting, all numbers, the computers; keep, rename, download and import benchmarks
   (`benchmarks/`).

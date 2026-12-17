@@ -28,7 +28,7 @@
   let tiles = $state(true);
   let detections = $state(true);
   let pixels = $state(true);
-  // rain detection (openNVE 1.3): while it rains the agent pauses
+  // rain detection (openNVE 2.0): while it rains the agent pauses
   let rainOn = $state(false);
   let rainAvailable = $state(false);
   let rainSettings = $state<RainSettings>({
@@ -501,7 +501,7 @@
         </div>
         <div
           class={['flex flex-col gap-2.5 rounded-lg border border-ink-700/70 bg-ink-900/50 p-3', !rainAvailable && 'opacity-50']}
-          title={rainAvailable ? '' : 'Needs openNVE 1.3 or newer (the step rain)'}
+          title={rainAvailable ? '' : 'Needs openNVE 2.0 or newer (the step rain)'}
         >
           <Toggle bind:checked={rainOn} disabled={!rainAvailable} onchange={(on) => display({ rain: on })}>
             <span class="flex items-center gap-2"><CloudRain class="size-3.5 text-sky-400" />Rain detection</span>
@@ -509,7 +509,7 @@
           <p class="text-[11px] leading-snug text-ink-500">
             {rainAvailable
               ? `Judges blocks of ${rainSettings.block_ms / 1000} s; while it rains the agent pauses.`
-              : 'Needs openNVE 1.3 or newer (the step rain).'}
+              : 'Needs openNVE 2.0 or newer (the step rain).'}
           </p>
           {#if rainAvailable}
             <details class="group text-xs text-ink-300">

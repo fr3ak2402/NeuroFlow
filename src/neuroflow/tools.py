@@ -204,7 +204,7 @@ TOOLS: list[dict[str, typing.Any]] = [
             {"name": "usage", "label": "Measure CPU, GPU and RAM usage", "type": "bool", "default": False, "flag": "--usage",
              "help": "one sample per second while each setting runs"},
             {"name": "profile", "label": "Profile the steps", "type": "bool", "default": False, "flag": "--profile",
-             "help": "where each step spends its time: the functions per step (needs openNVE 1.3)"},
+             "help": "where each step spends its time: the functions per step (needs openNVE 2.0)"},
             {"name": "batch_sizes", "label": "Batch sizes", "type": "text", "flag": "--batch-size",
              "placeholder": "as configured, or 8,32,64,128",
              "help": "inputs per model call to try, comma separated: each setting runs once per batch size "
