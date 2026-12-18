@@ -220,6 +220,24 @@ TOOLS: list[dict[str, typing.Any]] = [
         ],
     },
     {
+        "id": "tile-thresholds",
+        "title": "Tile thresholds",
+        "summary": "how many tiles a higher min_events would save from the model, and how many detections it would lose",
+        "command": "tile-thresholds",
+        "fields": [
+            {"name": "workflow", "label": "Workflow", "type": "workflow", "required": True,
+             "help": "runs once up to its agent; then every threshold is computed from the noted tiles"},
+            {"name": "recording", "label": "Recording", "type": "recording", "flag": "--recording",
+             "placeholder": "the workflow's source", "help": "replaces the path of the first step"},
+            {"name": "thresholds", "label": "Thresholds", "type": "text", "flag": "--thresholds",
+             "placeholder": "1 to the event counts that occur", "help": "min_events values to compare, for instance 2,5,10,20"},
+            {"name": "blocks", "label": "Blocks", "type": "int", "flag": "--blocks", "placeholder": "all",
+             "help": "only the first blocks of the recording (quicker)"},
+            {"name": "output", "label": "Output folder", "type": "text", "flag": "--output", "advanced": True,
+             "placeholder": "output", "help": "gets tile_thresholds_<date>_<time>/ with report.json and report.txt"},
+        ],
+    },
+    {
         "id": "evaluate",
         "title": "Evaluate",
         "summary": "compare the events a workflow found (CSV) with a labeled recording: false positives, false negatives, precision, recall",
@@ -334,7 +352,7 @@ def clean_params(project: Project, tool_id: str, params: dict) -> dict:
                 raise ValueError(f"{cleaned[key]}: not found")
         if cleaned.get("bin_ms") is not None and cleaned["bin_ms"] <= 0:
             raise ValueError("Time bins: more than 0 ms")
-    if tool_id == "workflow-benchmark" and project.workflows is None:
+    if tool_id in ("workflow-benchmark", "tile-thresholds") and project.workflows is None:
         raise ValueError("the project has no workflows.json")
     if tool_id in ("quantize", "compile") and project.frames is None:
         raise ValueError("the project has no frames.json")
@@ -357,7 +375,7 @@ def command_line(project: Project, tool_id: str, params: dict) -> list[str]:
         return argv
     if tool_id in ("quantize", "compile", "benchmark"):
         argv.append(rel(project.agents) or "agents.json")
-    if tool_id == "workflow-benchmark":
+    if tool_id in ("workflow-benchmark", "tile-thresholds"):
         argv.append(rel(project.workflows) or "workflows.json")
     for field in spec["fields"]:
         name = field["name"]

@@ -546,6 +546,58 @@
       {#if report.path}<span class="chip">{report.path}</span>{/if}
     </div>
   </div>
+{:else if job.tool === 'tile-thresholds' && job.report}
+  {@const suggestions = report.suggestions ?? {}}
+  {@const suggested = new Set(Object.values(suggestions).filter((value) => value != null))}
+  <div class="flex flex-col gap-3">
+    <div class="text-sm text-ink-300">
+      {report.tiles} tiles in {report.windows} windows of {report.blocks} blocks, {report.selected_tiles} with a detection;
+      configured <span class="font-mono">min_events {report.configured}</span>{#if report.selected_events}; events in tiles with a detection: at least {report.selected_events.min}, median {report.selected_events.p50}{/if}
+    </div>
+    <div class="flex flex-wrap gap-2 text-sm">
+      {#each [['nothing_lost', 'nothing lost'], ['no_block_lost', 'no block lost'], ['at_most_1_percent', '≤ 1 % of the detections lost']] as [key, label] (key)}
+        {#if suggestions[key] != null}
+          {@const row = report.thresholds.find((item: any) => item.min_events === suggestions[key])}
+          <span class="chip">{label}: <span class="ml-1 font-mono">min_events {suggestions[key]}</span>, model work {(row.tiles_share * 100).toFixed(1)} %</span>
+        {/if}
+      {/each}
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="text-left text-ink-400">
+          <tr>
+            <th class="font-medium">min_events</th>
+            <th class="text-right font-medium">Tiles</th>
+            <th class="text-right font-medium">Model work</th>
+            <th class="text-right font-medium">Detections lost</th>
+            <th class="text-right font-medium">Target pixels lost</th>
+            <th class="text-right font-medium">Blocks lost</th>
+            <th class="text-right font-medium">Empty windows</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each report.thresholds as row (row.min_events)}
+            <tr class={['border-t border-ink-800', suggested.has(row.min_events) && 'bg-accent-500/10']}>
+              <td class="py-1 font-mono">{row.min_events}{#if row.min_events === report.configured}<span class="ml-1.5 font-sans text-ink-400">(now)</span>{/if}</td>
+              <td class="py-1 text-right font-mono">{row.tiles}</td>
+              <td class="py-1 text-right font-mono">{(row.tiles_share * 100).toFixed(1)} %</td>
+              <td class={['py-1 text-right font-mono', row.selected_lost > 0 && 'text-amber-400']}>{row.selected_lost} ({(row.selected_lost_share * 100).toFixed(2)} %)</td>
+              <td class="py-1 text-right font-mono">{(row.pixels_lost_share * 100).toFixed(2)} %</td>
+              <td class={['py-1 text-right font-mono', row.blocks_lost > 0 && 'text-rose-400']}>{row.blocks_lost}</td>
+              <td class="py-1 text-right font-mono">{row.windows_without_tiles}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+    <p class="text-xs text-ink-400">
+      Model work: tiles that go to the model compared with the configured threshold; the agent step takes about as much less time.
+      Detections lost: tiles in which the agent found something, below the threshold. Blocks lost: blocks the require step kept and
+      would drop. Set the threshold in frames.json (<span class="font-mono">"tiles": {'{'}"min_events": N{'}'}</span>) and check it with
+      a labeled recording (Evaluate): these numbers compare with what the model found, not with the truth.
+    </p>
+    {#if report.folder}<span class="chip self-start">{report.folder}</span>{/if}
+  </div>
 {:else if job.tool === 'evaluate' && job.report}
   <EvaluationReport {report} />
 {:else if job.tool === 'check' && job.report}

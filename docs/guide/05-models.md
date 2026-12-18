@@ -154,6 +154,17 @@ The chart has one group per device or setting and one bar per benchmark; a star 
 
 The pencil gives a benchmark an own name (for instance *Lab PC*); the computer's model or processor is the default.
 
+## Tile thresholds
+
+A tile goes to the model only if it has at least `min_events` events (frames.json, `"tiles": {"size": 80, "min_events": 1}`). A higher threshold sends fewer tiles to the model — less time — but detections in the dropped tiles are lost. **Tile thresholds** shows both for every threshold:
+
+1. Choose the **Workflow** and, optionally, another **Recording** (or only the first **Blocks** for a quick look).
+2. Start. The workflow runs once up to its agent; every tile's event count and what the agent found in it are noted, and every threshold is computed from that.
+
+The table has one row per threshold: the **tiles** left, the **model work** compared with now (the agent step takes about as much less time), the **detections lost** (tiles in which the agent found something), their **target pixels**, the **blocks lost** (blocks the workflow's require step kept and would drop) and the **empty windows** (no tile left, no model call). The highlighted rows are the suggestions: the highest threshold that loses nothing, no block, or at most 1 % of the detections.
+
+The numbers compare with what the model found, not with the truth: set a threshold in frames.json and check it with **Evaluate** and a labeled recording before you rely on it. Thresholds below the configured one cannot be computed — the model never saw those tiles; set `"min_events": 1` to see all.
+
 ## Evaluate
 
 Answers *how good is the model on my data?* — like the evaluation of the old program: the events a workflow found are compared with a **labeled recording**, event by event, and counted as true positives, false positives, false negatives and true negatives.
