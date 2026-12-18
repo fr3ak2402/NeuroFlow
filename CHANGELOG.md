@@ -2,6 +2,11 @@
 
 ## [1.1.0] - unreleased
 
+### Neural Engine
+
+- Workflow benchmark: the setting **gpu+npu** (GPU and Neural Engine at the same time, openNVE
+  2.0), also in the comparison of benchmarks.
+
 ### Dependencies
 
 - The new benchmark, profile, rain and evaluation features need **openNVE 2.0** (the messages

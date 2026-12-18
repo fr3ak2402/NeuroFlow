@@ -192,8 +192,9 @@ TOOLS: list[dict[str, typing.Any]] = [
             {"name": "workflow", "label": "Workflow", "type": "workflow", "required": True,
              "help": "its agents run on the devices of each setting"},
             {"name": "settings", "label": "Settings", "type": "choices", "default": ["cpu", "gpu", "gpu+cpu"], "flag": "--settings",
-             "choices": ["cpu", "gpu", "gpu+cpu", "npu", "npu+cpu"],
-             "help": "cpu runs first as the reference; gpu+cpu: GPU and the other CPU cores at the same time"},
+             "choices": ["cpu", "gpu", "gpu+cpu", "npu", "npu+cpu", "gpu+npu"],
+             "help": "cpu runs first as the reference; gpu+cpu: GPU and the other CPU cores at the same time; "
+                     "gpu+npu: GPU and Neural Engine at the same time (openNVE 2.0)"},
             {"name": "recording", "label": "Recording", "type": "recording", "flag": "--recording",
              "placeholder": "the workflow's source", "help": "replaces the path of the first step"},
             {"name": "precision", "label": "GPU precision", "type": "choice", "default": "fp16", "flag": "--precision",

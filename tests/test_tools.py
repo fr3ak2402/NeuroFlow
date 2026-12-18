@@ -29,6 +29,14 @@ def _finished(client, job_id, timeout=60.0):
     raise AssertionError(f"job {job_id} still running")
 
 
+def test_workflow_benchmark_offers_gpu_and_npu():
+    from neuroflow.tools import TOOLS
+
+    tool = next(item for item in TOOLS if item["command"] == "benchmark-workflow")
+    settings = next(field for field in tool["fields"] if field["name"] == "settings")
+    assert "gpu+npu" in settings["choices"]
+
+
 def test_tool_list_and_command(client):
     ids = [item["id"] for item in client.get("/api/tools").json()]
     assert ids == ["quantize", "compile", "transfer", "benchmark", "workflow-benchmark", "evaluate", "check"]
