@@ -109,9 +109,13 @@ def create_app(project: Project) -> FastAPI:
     def info():
         import opennve
 
+        from .embedded import conflict, embedded_opennve
+
         return {
             "neuroflow": __version__,
             "opennve": getattr(opennve, "__version__", None),
+            "opennve_embedded": embedded_opennve() is not None,
+            "opennve_warning": conflict(),
             "python": platform.python_version(),
             "platform": platform.platform(terse=True),
             "project": project.summary(),

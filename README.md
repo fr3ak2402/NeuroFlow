@@ -48,13 +48,25 @@ Neuromorphic processing workflows: a user interface for [openNVE](https://github
 
 ## Installation
 
-NeuroFlow needs Python 3.14 and openNVE. Install openNVE first, as described in its [installation guide](https://github.com/fr3ak2402/openNVE/wiki/Installation) (it brings the camera drivers), then NeuroFlow:
+NeuroFlow needs Python 3.14. **openNVE comes with it**: the wheels `neuroflow-with-opennve` of the CI contain openNVE with its camera drivers, one wheel per platform (macOS Apple silicon and Intel, Windows x64, Linux x86_64 and ARM64). Download the artifact, unpack it, and let pip pick the wheel of your computer:
+
+```sh
+pip install --find-links neuroflow-with-opennve --only-binary neuroflow neuroflow
+neuroflow --version
+opennve version                    # openNVE's command line comes with it
+```
+
+or install the file of your platform directly (`pip install neuroflow-1.1.0-cp314-cp314-macosx_11_0_arm64.whl`). The extras of openNVE are extras of NeuroFlow: `pip install "neuroflow-...whl[npu-apple]"` for the Apple Neural Engine, `[tensorflow]`, `[pytorch]`, `[pandas]`, `[hdf5]`, `[npu-intel]`, `[npu-qualcomm]`.
+
+Do not install openNVE separately as well: both would use the same files, and `pip uninstall opennve` would remove NeuroFlow's openNVE too. NeuroFlow warns at the start if it finds both (and Settings shows "openNVE … (embedded)"). If openNVE is installed already: `pip uninstall opennve`, then install NeuroFlow.
+
+**From source** (development), NeuroFlow needs openNVE installed separately, as described in its [installation guide](https://github.com/fr3ak2402/openNVE/wiki/Installation):
 
 ```sh
 pip install "neuroflow @ git+https://github.com/fr3ak2402/NeuroFlow"
 ```
 
-A source install builds the user interface and needs [Node.js](https://nodejs.org) 20 or newer (`npm`). The wheels of the CI (`neuroflow-wheel`) contain the built user interface and need no Node.js.
+A source install builds the user interface and needs [Node.js](https://nodejs.org) 20 or newer (`npm`). `tools/embed_opennve.py` builds the wheels with openNVE from the NeuroFlow wheel (`neuroflow-wheel`) and openNVE wheels; the CI takes them from the latest successful openNVE build of `main` (or of another branch or build when started by hand).
 
 **The window** uses the web view of the operating system through [pywebview](https://pywebview.flowrl.com):
 

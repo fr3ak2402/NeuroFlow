@@ -120,7 +120,8 @@
         {:else if section === 'about'}
           <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
             <dt class="text-ink-400">NeuroFlow</dt><dd class="font-mono">{info?.neuroflow ?? '–'}</dd>
-            <dt class="text-ink-400">openNVE</dt><dd class="font-mono">{info?.opennve ?? '–'}</dd>
+            <dt class="text-ink-400">openNVE</dt><dd class="font-mono">{info?.opennve ?? '–'}{#if info?.opennve_embedded}<span class="ml-1.5 font-sans text-ink-400">(embedded)</span>{/if}</dd>
+            {#if info?.opennve_warning}<dd class="col-span-2 text-xs text-amber-400">{info.opennve_warning}</dd>{/if}
             <dt class="text-ink-400">Python</dt><dd class="font-mono">{info?.python ?? '–'}</dd>
             <dt class="text-ink-400">Platform</dt><dd class="truncate font-mono text-xs leading-5" title={info?.platform}>{info?.platform ?? '–'}</dd>
             <dt class="text-ink-400">Project</dt><dd class="truncate font-mono text-xs leading-5" title={info?.project.root}>{info?.project.root ?? '–'}</dd>
