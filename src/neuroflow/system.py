@@ -1,7 +1,7 @@
 """The computer NeuroFlow runs on, as openNVE sees it (opennve.system_info()): operating system,
 processor, CPU cores, RAM, GPUs, NPUs, LiteRT and PyTorch, as a short summary:
 
-    macOS 27.2.1 (arm64), Python 3.14.10, openNVE 1.3.0 (build 335.2026)
+    macOS 27.2.1 (arm64), Python 3.14.10, openNVE 2.0.0 (build 351.2026)
       model       Mac Studio (2025) (Mac16,9)
       processor   Apple M4 Max
       CPU         16 logical CPUs, 16 physical cores, openNVE uses 16

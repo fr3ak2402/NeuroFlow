@@ -168,7 +168,16 @@ class LiveSettings:
     detections: frame the tiles the agent selected (yellow).
     pixels: colour the target pixels of a segmentation agent (pink).
     layout: several cameras "row" (side by side) or "column" (one above the other).
-    tiles, detections, pixels and layout can be changed while the view runs (LiveManager.display).
+    rain: detect rain (opennve.events.rain): the windows are judged in blocks of about a second;
+        while it rains the agent does not run (no detections), the header says so.
+    rain_settings: thresholds (min_rate, min_coverage, min_verticality, min_fall, on_windows,
+        off_windows; null: not used), block_ms and scope ("all" or "camera") of the rain
+        detection (None: the defaults of openNVE).
+    max_rate: cameras: the most events per second (millions) each camera sends, with the
+        Event Rate Controller of the sensor (rate_limiter of the camera settings; models with it:
+        SE1-S4, EVK4, EVK3 HD). Above it the sensor drops events. None: as in cameras.json.
+    tiles, detections, pixels, layout, rain and max_rate can be changed while the view runs
+    (LiveManager.display).
     """
 
     source: dict
@@ -179,6 +188,9 @@ class LiveSettings:
     detections: bool = True
     pixels: bool = True
     layout: str = "row"
+    rain: bool = False
+    rain_settings: typing.Optional[dict] = None
+    max_rate: typing.Optional[float] = None
 
     @classmethod
     def from_dict(cls, data: dict) -> "LiveSettings":
@@ -200,6 +212,13 @@ class LiveSettings:
             raise ValueError(f"layout must be {' or '.join(LAYOUTS)}")
         if settings.window_ms is not None and not settings.window_ms > 0:
             raise ValueError("window_ms must be positive")
+        if not isinstance(settings.rain, bool):
+            raise ValueError("rain is true or false")
+        settings.max_rate = check_max_rate(settings.max_rate)
+        from . import rain
+
+        if settings.rain or (settings.rain_settings and rain.available()):
+            settings.rain_settings = rain.check_settings(settings.rain_settings)
         return settings
 
 
@@ -376,6 +395,50 @@ class RecorderSet:
         }
 
 
+RATE_PERIOD_US = 200  # reference period of the Event Rate Controller
+MAX_RATE = 1000.0  # millions of events per second
+
+
+def check_max_rate(value) -> typing.Optional[float]:
+    """None or the maximum event rate in millions of events per second; ValueError."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 < value <= MAX_RATE:
+        raise ValueError(f"max_rate is a number of millions of events per second (0 – {MAX_RATE:g}) or null")
+    return float(value)
+
+
+def rate_limiter(max_rate: typing.Optional[float]) -> typing.Optional[dict]:
+    """The rate_limiter camera setting for max_rate (millions of events per second), None: off."""
+    if max_rate is None:
+        return None
+    return {"reference_period_us": RATE_PERIOD_US,
+            "maximum_events_per_period": max(1, round(max_rate * RATE_PERIOD_US))}
+
+
+def has_rate_limiter(config) -> bool:
+    """Whether the camera model has a rate limiter in its settings."""
+    return hasattr(config.settings, "rate_limiter")
+
+
+def with_max_rate(config, max_rate: typing.Optional[float]):
+    """A copy of the camera configuration with the rate limiter for max_rate (unchanged without
+    max_rate or without a rate limiter)."""
+    if max_rate is None or not has_rate_limiter(config):
+        return config
+    import opennve
+    from opennve.cameras.config import settings_to_dict
+
+    settings = {**settings_to_dict(config.settings), "rate_limiter": rate_limiter(max_rate)}
+    return dataclasses.replace(config, settings=opennve.CameraConfig(model=config.model, settings=settings).settings)
+
+
+def _limit(config) -> typing.Optional[dict]:
+    """The rate_limiter of a camera configuration as a dict (None: none or off)."""
+    value = getattr(config.settings, "rate_limiter", None)
+    return dataclasses.asdict(value) if value is not None and dataclasses.is_dataclass(value) else None
+
+
 class Cameras:
     """Several cameras of cameras.json, opened together (sync secondaries first, see
     opennve.open_cameras), closed together."""
@@ -386,6 +449,8 @@ class Cameras:
         self.configs = configs
         self.roles = {config.name: clock_role(config) for config in configs}
         self.cameras = opennve.open_cameras(configs)
+        # sensor size per camera (EventCamera.resolution asks the device, so only once)
+        self.sizes = {name: tuple(camera.resolution) for name, camera in self.cameras.items()}
 
     @property
     def synchronized(self) -> bool:
@@ -394,8 +459,8 @@ class Cameras:
         return roles.count("primary") == 1 and roles.count("secondary") == len(roles) - 1
 
     def size(self, name: str) -> tuple[int, int]:
-        camera = self.cameras[name]
-        return camera.width, camera.height
+        """(width, height) of the camera's sensor."""
+        return self.sizes[name]
 
     def __enter__(self) -> "Cameras":
         return self
@@ -425,6 +490,9 @@ class LiveSession:
         self.recorder: typing.Optional[Recorder] = None
         self.last_recording: typing.Optional[dict] = None
         self.synchronized: typing.Optional[bool] = None  # several cameras: sync primary and secondaries
+        self.rain = None  # RainMonitor while the rain detection is on
+        self.devices: dict = {}  # the opened cameras (opennve.EventCamera) by name, for the rate limiter
+        self.original_limits: dict = {}  # their rate_limiter in cameras.json (back to it with max_rate None)
 
     def _label(self) -> str:
         source = self.settings.source
@@ -514,6 +582,9 @@ class LiveSession:
             "error": self.error,
             "finished": self.finished,
             "synchronized": self.synchronized,
+            "max_rate": self.settings.max_rate,
+            # cameras whose maximum event rate can be set (rate limiter of the sensor)
+            "rate_limited": [name for name, camera in self.devices.items() if has_rate_limiter(camera.config)],
             "statistics": self.hub.header,
         }
 
@@ -528,21 +599,31 @@ class LiveSession:
             if not path.is_file():
                 raise ValueError(f"recording not found: {source['recording']}")
             return opennve.open_recording(path, zero_time=True)
+        rate = self.settings.max_rate
         if "cameras" in source:
             configs = {config.name: config for config in self.project.camera_configs()}
             missing = [name for name in source["cameras"] if name not in configs]
             if missing:
                 raise ValueError(f"no camera named {', '.join(map(repr, missing))} in "
                                  f"{self.project.relative(self.project.cameras) or 'cameras.json'}")
-            cameras = Cameras([configs[name] for name in source["cameras"]])
+            self.original_limits = {name: _limit(configs[name]) for name in source["cameras"]}
+            cameras = Cameras([with_max_rate(configs[name], rate) for name in source["cameras"]])
             self.synchronized = cameras.synchronized
+            self.devices = dict(cameras.cameras)
             return cameras
         camera = source["camera"]
         if isinstance(camera, dict):
-            return opennve.open_camera(camera)
+            config = opennve.CameraConfig.from_dict(camera)
+            self.original_limits = {config.name or "camera": _limit(config)}
+            camera = opennve.open_camera(with_max_rate(config, rate))
+            self.devices = {camera.name or "camera": camera}
+            return camera
         for config in self.project.camera_configs():
             if config.name == camera:
-                return opennve.open_camera(config)
+                self.original_limits = {config.name: _limit(config)}
+                opened = opennve.open_camera(with_max_rate(config, rate))
+                self.devices = {config.name: opened}
+                return opened
         raise ValueError(f"no camera named {camera!r} in {self.project.relative(self.project.cameras) or 'cameras.json'}")
 
     def _run(self) -> None:
@@ -594,6 +675,30 @@ class LiveSession:
                 raise ValueError(f"agent {agent_config.name} needs a frame configuration")
             agent = opennve.Agent(agent_config).load()
         return frame_config, agent
+
+    def set_max_rate(self, max_rate: typing.Optional[float]) -> list[str]:
+        """Sets the rate limiter of the opened cameras (while they run; None: back to cameras.json);
+        returns the names of the cameras that have none."""
+        self.settings.max_rate = max_rate
+        without = []
+        for name, camera in list(self.devices.items()):
+            if not has_rate_limiter(camera.config):
+                without.append(name)
+                continue
+            limit = rate_limiter(max_rate) if max_rate is not None else self.original_limits.get(name)
+            camera.update_configuration({"rate_limiter": limit})
+        return without
+
+    def _rain_monitor(self):
+        """The RainMonitor while the rain detection is on (made when it is switched on)."""
+        if not self.settings.rain:
+            self.rain = None
+            return None
+        if self.rain is None:
+            from .rain import RainMonitor
+
+            self.rain = RainMonitor(self.settings.rain_settings)
+        return self.rain
 
     def _groups(self, source):
         """([window or None per camera], same time) until the source ends."""
@@ -678,10 +783,17 @@ class LiveSession:
                     if recorder.full:  # the maximum length: stop and close the file
                         self.stop_recording()
                 began = time.perf_counter()
+                monitor = self._rain_monitor()
+                if monitor is not None:
+                    for name, item in zip(names, windows):
+                        if item is not None:
+                            monitor.add(name or "", item)
                 images, parts_values = [], []
                 for index, (name, item) in enumerate(zip(names, windows)):
                     size = source.size(name) if multi else (window.width, window.height)
-                    image, values, result, engines[index] = self._render(item, engines.get(index), frame_config, agent, size)
+                    paused = monitor is not None and monitor.raining(name or "")
+                    image, values, result, engines[index] = self._render(item, engines.get(index), frame_config,
+                                                                         None if paused else agent, size)
                     images.append(image)
                     parts_values.append(values)
                     if recorder is not None and recorder.targets is not None and item is not None:
@@ -713,6 +825,8 @@ class LiveSession:
                         for label, count in values.get("labels", {}).items():
                             labels[label] = labels.get(label, 0) + count
                     header["labels"] = labels
+                if monitor is not None:
+                    header["rain"] = monitor.status([name or "" for name in names])
                 if multi:
                     header["cameras"] = [
                         {"name": name, **part, **values, "role": source.roles.get(name),
@@ -820,20 +934,34 @@ class LiveManager:
                 self.session.stop_recording()
         return self.status()
 
-    DISPLAY = ("tiles", "detections", "pixels", "layout")
+    DISPLAY = ("tiles", "detections", "pixels", "layout", "rain", "max_rate")
 
     def display(self, changes: dict) -> dict:
-        """Changes what is drawn (tiles, detections, pixels) and the layout of several cameras
-        without restarting the view."""
+        """Changes what is drawn (tiles, detections, pixels), the layout of several cameras, the
+        rain detection (on / off) and the maximum event rate of the cameras (max_rate) without
+        restarting the view."""
         unknown = set(changes) - set(self.DISPLAY)
         if unknown:
             raise ValueError(f"only {', '.join(self.DISPLAY)} can be changed while the view runs, not {', '.join(sorted(unknown))}")
-        if any(not isinstance(value, bool) for key, value in changes.items() if key != "layout"):
-            raise ValueError("tiles, detections and pixels are true or false")
+        if "max_rate" in changes:
+            changes["max_rate"] = check_max_rate(changes["max_rate"])
+        if any(not isinstance(value, bool) for key, value in changes.items() if key not in ("layout", "max_rate")):
+            raise ValueError("tiles, detections, pixels and rain are true or false")
+        if changes.get("rain"):
+            from . import rain
+
+            if not rain.available():
+                raise ValueError("rain detection needs openNVE 2.0 or newer (the step rain): update openNVE")
         if "layout" in changes and changes["layout"] not in LAYOUTS:
             raise ValueError(f"layout must be {' or '.join(LAYOUTS)}")
         with self._lock:
             if self.session is not None:
+                if changes.get("rain") and self.session.settings.rain_settings is None:
+                    from . import rain
+
+                    self.session.settings.rain_settings = rain.check_settings(None)
+                if "max_rate" in changes:
+                    self.session.set_max_rate(changes.pop("max_rate"))
                 for key, value in changes.items():
                     setattr(self.session.settings, key, value)
         return self.status()

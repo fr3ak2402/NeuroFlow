@@ -175,7 +175,7 @@ def benchmark(request: dict) -> int:
 
     extra = {}
     if params.get("usage") and "usage_s" in inspect.signature(benchmark_agent).parameters:
-        extra["usage_s"] = 2.0  # CPU, GPU and RAM usage (openNVE 1.3)
+        extra["usage_s"] = 2.0  # CPU, GPU and RAM usage (openNVE 2.0)
     results = benchmark_agent(config, devices, frames=frames, count=params.get("inputs", 0), **extra)
     say("")
     say(benchmark_report(results))
@@ -192,17 +192,45 @@ def benchmark(request: dict) -> int:
     return 0
 
 
+def parse_batch_sizes(text, what: str = "batch sizes") -> list[int]:
+    """"8, 32,64" -> [8, 32, 64]; empty: [] (the batch size of the agents). ValueError if not
+    positive integers."""
+    if text is None or (isinstance(text, str) and not text.strip()):
+        return []
+    items = text if isinstance(text, list) else str(text).split(",")
+    values = []
+    for item in items:
+        item = str(item).strip()
+        if not item:
+            continue
+        if not item.isdigit() or int(item) <= 0:
+            raise ValueError(f"{what} must be positive integers, comma separated, for instance 8,32,64: {text}")
+        if int(item) not in values:
+            values.append(int(item))
+    return values
+
+
 def workflow_benchmark(request: dict) -> int:
     import opennve
 
     from .tools import PROGRESS_MARK
 
     if not hasattr(opennve, "benchmark_workflow"):
-        say(f"error: openNVE {opennve.__version__} has no workflow benchmark (needs openNVE 1.3 with benchmark_workflow)")
+        say(f"error: openNVE {opennve.__version__} has no workflow benchmark (needs openNVE 2.0 with benchmark_workflow)")
         return 1
     params = request["params"]
     settings = list(params.get("settings") or [])
     order = (["cpu"] if "cpu" in settings else []) + [item for item in settings if item != "cpu"]
+    try:
+        batch_sizes = parse_batch_sizes(params.get("batch_sizes"))
+        accelerator_threads = parse_batch_sizes(params.get("accelerator_threads"), "GPU / NPU threads")
+    except ValueError as error:
+        say(f"error: {error}")
+        return 1
+    # the runs are named "<setting> b<size> t<threads>" (the cpu setting without threads)
+    order = [item + ("" if size is None else f" b{size}") + ("" if threads is None else f" t{threads}")
+             for item in order for size in (batch_sizes or [None])
+             for threads in ((accelerator_threads or [None]) if item != "cpu" else [None])]
 
     def progress(line: str) -> None:
         say(line)
@@ -217,8 +245,25 @@ def workflow_benchmark(request: dict) -> int:
     import inspect
 
     extra = {}
-    if "usage" in inspect.signature(opennve.benchmark_workflow).parameters:  # openNVE with usage measurement
+    parameters = inspect.signature(opennve.benchmark_workflow).parameters
+    if "usage" in parameters:  # openNVE with usage measurement
         extra["usage"] = bool(params.get("usage"))
+    if params.get("profile"):
+        if "profile" not in parameters:
+            say("error: this openNVE can not profile the steps (needs openNVE 2.0 with benchmark-workflow --profile)")
+            return 1
+        extra["profile"] = True
+    if batch_sizes:
+        if "batch_sizes" not in parameters:
+            say("error: this openNVE can not try batch sizes (needs openNVE 2.0 with benchmark-workflow --batch-size)")
+            return 1
+        extra["batch_sizes"] = batch_sizes
+    if accelerator_threads:
+        if "accelerator_threads" not in parameters:
+            say("error: this openNVE can not try GPU / NPU threads (needs openNVE 2.0 with "
+                "benchmark-workflow --accelerator-threads)")
+            return 1
+        extra["accelerator_threads"] = accelerator_threads
     report_data = opennve.benchmark_workflow(
         request["files"]["workflows"], params["workflow"], settings=settings or None, recording=params.get("recording"),
         precision=params.get("precision", "fp16"), cpus=params.get("cpus"), blocks=10 if params.get("quick") else None,
@@ -237,7 +282,7 @@ def workflow_benchmark(request: dict) -> int:
         for key in ("csv", "path"):
             if result.get(key):
                 result[key] = _relative(result[key], root)
-    for key in ("folder", "path"):
+    for key in ("folder", "path", "report"):
         if report_data.get(key):
             report_data[key] = _relative(report_data[key], root)
     report(report_data)
@@ -271,7 +316,7 @@ def evaluate(request: dict) -> int:
     from .tools import PROGRESS_MARK
 
     if not hasattr(opennve, "evaluate_events"):
-        say(f"error: openNVE {opennve.__version__} has no evaluation (needs openNVE 1.3 with evaluate_events)")
+        say(f"error: openNVE {opennve.__version__} has no evaluation (needs openNVE 2.0 with evaluate_events)")
         return 1
     params = request["params"]
     root = pathlib.Path(request["root"])

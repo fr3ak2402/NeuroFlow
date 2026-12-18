@@ -192,8 +192,9 @@ TOOLS: list[dict[str, typing.Any]] = [
             {"name": "workflow", "label": "Workflow", "type": "workflow", "required": True,
              "help": "its agents run on the devices of each setting"},
             {"name": "settings", "label": "Settings", "type": "choices", "default": ["cpu", "gpu", "gpu+cpu"], "flag": "--settings",
-             "choices": ["cpu", "gpu", "gpu+cpu", "npu", "npu+cpu"],
-             "help": "cpu runs first as the reference; gpu+cpu: GPU and the other CPU cores at the same time"},
+             "choices": ["cpu", "gpu", "gpu+cpu", "npu", "npu+cpu", "gpu+npu"],
+             "help": "cpu runs first as the reference; gpu+cpu: GPU and the other CPU cores at the same time; "
+                     "gpu+npu: GPU and Neural Engine at the same time (openNVE 2.0)"},
             {"name": "recording", "label": "Recording", "type": "recording", "flag": "--recording",
              "placeholder": "the workflow's source", "help": "replaces the path of the first step"},
             {"name": "precision", "label": "GPU precision", "type": "choice", "default": "fp16", "flag": "--precision",
@@ -203,6 +204,16 @@ TOOLS: list[dict[str, typing.Any]] = [
              "flag": "--skip-model", "advanced": True},
             {"name": "usage", "label": "Measure CPU, GPU and RAM usage", "type": "bool", "default": False, "flag": "--usage",
              "help": "one sample per second while each setting runs"},
+            {"name": "profile", "label": "Profile the steps", "type": "bool", "default": False, "flag": "--profile",
+             "help": "where each step spends its time: the functions per step (needs openNVE 2.0)"},
+            {"name": "batch_sizes", "label": "Batch sizes", "type": "text", "flag": "--batch-size",
+             "placeholder": "as configured, or 8,32,64,128",
+             "help": "inputs per model call to try, comma separated: each setting runs once per batch size "
+                     "(gpu b32, ...)"},
+            {"name": "accelerator_threads", "label": "GPU / NPU threads", "type": "text", "flag": "--accelerator-threads",
+             "placeholder": "automatic, or 2,3,4",
+             "help": "agent threads per GPU / NPU to try, comma separated: each setting with an accelerator runs "
+                     "once per value (gpu t3, ...); empty: automatic (2 to 4 with LiteRT 2.5)"},
             {"name": "cpus", "label": "CPU cores", "type": "int", "flag": "--cpus", "placeholder": "all", "advanced": True},
             {"name": "output", "label": "Output folder", "type": "text", "default": "output", "flag": "--output", "advanced": True,
              "help": "benchmark_<date>_<time>/ with the files of each setting and benchmark.json"},

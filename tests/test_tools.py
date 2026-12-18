@@ -29,6 +29,14 @@ def _finished(client, job_id, timeout=60.0):
     raise AssertionError(f"job {job_id} still running")
 
 
+def test_workflow_benchmark_offers_gpu_and_npu():
+    from neuroflow.tools import TOOLS
+
+    tool = next(item for item in TOOLS if item["command"] == "benchmark-workflow")
+    settings = next(field for field in tool["fields"] if field["name"] == "settings")
+    assert "gpu+npu" in settings["choices"]
+
+
 def test_tool_list_and_command(client):
     ids = [item["id"] for item in client.get("/api/tools").json()]
     assert ids == ["quantize", "compile", "transfer", "benchmark", "workflow-benchmark", "evaluate", "check"]
@@ -56,6 +64,15 @@ def test_tool_list_and_command(client):
         "workflow": "insects", "settings": ["cpu", "gpu+cpu"], "quick": True, "recording": "data/recording.h5"}}).json()
     assert answer["command"] == ("opennve benchmark-workflow config/workflows.json --workflow insects --settings cpu,gpu+cpu "
                                  "--recording data/recording.h5 --quick"), answer
+    answer = client.post("/api/tools/command", json={"tool": "workflow-benchmark", "params": {
+        "workflow": "insects", "settings": ["cpu"], "profile": True}}).json()
+    assert answer["command"].endswith("--settings cpu --profile"), answer
+    answer = client.post("/api/tools/command", json={"tool": "workflow-benchmark", "params": {
+        "workflow": "insects", "settings": ["gpu"], "batch_sizes": "8,32,64"}}).json()
+    assert answer["command"].endswith("--settings gpu --batch-size 8,32,64"), answer
+    answer = client.post("/api/tools/command", json={"tool": "workflow-benchmark", "params": {
+        "workflow": "insects", "settings": ["gpu"], "batch_sizes": "64", "accelerator_threads": "2,3"}}).json()
+    assert answer["command"].endswith("--batch-size 64 --accelerator-threads 2,3"), answer
     assert client.post("/api/jobs", json={"tool": "nothing"}).status_code == 400
 
 

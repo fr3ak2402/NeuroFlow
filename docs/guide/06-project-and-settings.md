@@ -24,7 +24,7 @@ The gear at the bottom left opens the settings, with a menu on the left:
 - **Computer:** the computer as openNVE sees it:
 
   ```text
-  macOS 27.2.1 (arm64), Python 3.14.10, openNVE 1.3.0 (build 335.2026)
+  macOS 27.2.1 (arm64), Python 3.14.10, openNVE 2.0.0 (build 351.2026)
     model       Mac Studio (2025) (Mac16,9)
     processor   Apple M4 Max
     CPU         16 logical CPUs, 16 physical cores, openNVE uses 16
@@ -34,7 +34,7 @@ The gear at the bottom left opens the settings, with a menu on the left:
     LiteRT      2.4.1: GPU via Metal
   ```
 
-  *model* is the computer: on a Mac the name of “About This Mac” and Apple's identifier (needs openNVE 1.3), on a Raspberry Pi or Kria board the board. *openNVE uses* is the number of CPU threads openNVE takes for `auto` (set `OPENNVE_CPUS` to change it). *LiteRT* shows how `.tflite` models reach the GPU and which NPUs it supports. The copy button copies all of it, for instance for a bug report; the arrows search again after you connect a device. The same as `opennve system` in a terminal.
+  *model* is the computer: on a Mac the name of “About This Mac” and Apple's identifier (needs openNVE 2.0), on a Raspberry Pi or Kria board the board. *openNVE uses* is the number of CPU threads openNVE takes for `auto` (set `OPENNVE_CPUS` to change it). *LiteRT* shows how `.tflite` models reach the GPU and which NPUs it supports. The copy button copies all of it, for instance for a bug report; the arrows search again after you connect a device. The same as `opennve system` in a terminal.
 
 - **Plugins:** the openNVE plugins. *Installed* shows each with its version, whether it is active or cannot be loaded (with the reason), its package, backends, model files and commands. *Available* lists the plugins openNVE can install (Hailo, Kria DPU) with the command to copy (`opennve plugin install hailo`, in a terminal with the Python of NeuroFlow; restart NeuroFlow afterwards) and its notes; plugins for another operating system say so. The arrows search again.
 

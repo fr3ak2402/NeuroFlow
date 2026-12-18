@@ -39,4 +39,4 @@ Click a layer. On the right:
 
 Without a selection, the right side shows the parameters per kind and the largest layers.
 
-The same in a terminal: `opennve network models/unet.keras` (needs openNVE 1.3).
+The same in a terminal: `opennve network models/unet.keras` (needs openNVE 2.0).

@@ -93,10 +93,11 @@ def test_compose_and_roles():
 
 
 class LiveCamera:
-    """A synchronized camera in real time: a 10 ms window every 10 ms."""
+    """A synchronized camera in real time: a 10 ms window every 10 ms. Like opennve.EventCamera it
+    tells its sensor size only as resolution."""
 
     def __init__(self, name, width, height):
-        self.name, self.width, self.height = name, width, height
+        self.name, self._size = name, (width, height)
         self.t = 5_000_000
         self.next = time.perf_counter()
 
@@ -105,20 +106,31 @@ class LiveCamera:
         if delay > 0:
             time.sleep(min(delay, 0.005))
             return []
-        window = _window(self.name, self.t, width=self.width, height=self.height, seed=len(self.name))
+        window = _window(self.name, self.t, width=self._size[0], height=self._size[1], seed=len(self.name))
         self.t += 10_000
         self.next += 0.01
         return [window]
+
+    @property
+    def resolution(self):
+        return self._size
 
     def close(self):
         pass
 
 
 class FakeCameras(live.Cameras):
+    """live.Cameras with LiveCamera instead of opennve.open_cameras."""
+
     def __init__(self, names):
-        self.configs = []
+        from unittest import mock
+
+        import opennve
+
+        cameras = {name: LiveCamera(name, 64 if index == 0 else 48, 32) for index, name in enumerate(names)}
+        with mock.patch.object(opennve, "open_cameras", lambda configs: cameras):
+            super().__init__([])
         self.roles = {names[0]: "primary", **{name: "secondary" for name in names[1:]}}
-        self.cameras = {name: LiveCamera(name, 64 if index == 0 else 48, 32) for index, name in enumerate(names)}
 
 
 def _wait(condition, timeout=10.0):
