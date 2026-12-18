@@ -7,7 +7,7 @@
   import { benchmarksApi, uploadFile, type Benchmark, type BenchmarkMetric } from '../api';
 
   const COLORS = ['#7c83f7', '#f59e0b', '#10b981', '#ef4444', '#06b6d4', '#a855f7', '#84cc16', '#ec4899'];
-  const ORDER = ['cpu', 'gpu', 'npu', 'cpu+gpu', 'gpu+cpu', 'npu+cpu', 'cpu+npu'];
+  const ORDER = ['cpu', 'gpu', 'npu', 'cpu+gpu', 'gpu+cpu', 'npu+cpu', 'cpu+npu', 'gpu+npu'];
   const STORE = 'neuroflow.compare';
 
   let all = $state<Benchmark[]>([]);
