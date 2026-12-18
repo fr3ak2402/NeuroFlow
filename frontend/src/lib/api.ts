@@ -16,6 +16,10 @@ export interface ProjectInfo {
 export interface Info {
   neuroflow: string;
   opennve: string | null;
+  /** openNVE comes embedded in the NeuroFlow wheel (tools/embed_opennve.py) */
+  opennve_embedded?: boolean;
+  /** openNVE embedded and installed separately as well */
+  opennve_warning?: string | null;
   python: string;
   platform: string;
   project: { root: string; name: string };

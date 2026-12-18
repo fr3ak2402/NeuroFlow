@@ -2,6 +2,16 @@
 
 ## [1.1.0] - unreleased
 
+### openNVE embedded
+
+- The CI builds **NeuroFlow wheels with openNVE embedded** (`neuroflow-with-opennve`), one per
+  platform of openNVE, with its camera drivers: installing NeuroFlow is enough, `opennve` and
+  `ndls` come with it, openNVE's extras are NeuroFlow's (`neuroflow[npu-apple]`, ...).
+  `tools/embed_opennve.py` builds them from the NeuroFlow wheel and the openNVE wheels of the
+  latest successful openNVE build; a test installs them on macOS, Windows and Linux.
+- NeuroFlow warns if openNVE is embedded and installed separately as well; Settings shows
+  "(embedded)" next to the openNVE version.
+
 ### Neural Engine
 
 - Workflow benchmark: the setting **gpu+npu** (GPU and Neural Engine at the same time, openNVE

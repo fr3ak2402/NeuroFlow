@@ -36,8 +36,13 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv: typing.Optional[list[str]] = None) -> int:
     args = _parser().parse_args(argv)
+    from .embedded import conflict
     from .project import Project
     from .server import create_app
+
+    warning = conflict()
+    if warning:
+        print(f"neuroflow: warning: {warning}", file=sys.stderr)
 
     try:
         project = Project.open(args.project, cameras=args.cameras, frames=args.frames, agents=args.agents,

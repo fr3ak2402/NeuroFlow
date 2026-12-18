@@ -1,5 +1,6 @@
 # Checks and builds NeuroFlow: the user interface (Svelte), the tests of the server with openNVE,
-# and the wheel with the built user interface.
+# the wheel with the built user interface, and the wheels with openNVE embedded (one per platform
+# of openNVE, so that installing NeuroFlow is enough; tools/embed_opennve.py).
 name: CI
 
 on:
@@ -7,6 +8,13 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      opennve_branch:
+        description: "openNVE branch whose latest successful build is embedded"
+        default: main
+      opennve_run:
+        description: "or the ID of an openNVE build run (overrides the branch)"
+        default: ""
 
 jobs:
   frontend:
@@ -79,3 +87,68 @@ jobs:
         with:
           name: neuroflow-wheel
           path: dist/*
+
+  embedded:
+    name: Wheels with openNVE
+    needs: wheel
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: neuroflow-wheel
+          path: dist
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: openNVE wheels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.opennve_run }}
+          BRANCH: ${{ inputs.opennve_branch || 'main' }}
+        run: |
+          if [ -z "$RUN" ]; then
+            RUN=$(gh run list -R fr3ak2402/openNVE --workflow build.yml --branch "$BRANCH" --status success -L 1 --json databaseId -q '.[0].databaseId')
+          fi
+          if [ -z "$RUN" ]; then echo "no successful openNVE build on $BRANCH"; exit 1; fi
+          echo "openNVE: https://github.com/fr3ak2402/openNVE/actions/runs/$RUN" | tee -a "$GITHUB_STEP_SUMMARY"
+          gh run download "$RUN" -R fr3ak2402/openNVE --pattern 'opennve-*' -D opennve-wheels
+          find opennve-wheels -name '*.whl'
+      - name: Embed openNVE
+        run: python tools/embed_opennve.py dist/neuroflow-*.whl opennve-wheels --out embedded
+      - uses: actions/upload-artifact@v7
+        with:
+          name: neuroflow-with-opennve
+          path: embedded/*.whl
+
+  embedded-test:
+    name: Install with openNVE (${{ matrix.os }})
+    needs: embedded
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: neuroflow-with-opennve
+          path: embedded
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Install NeuroFlow only (pip picks the wheel of the platform)
+        shell: bash
+        run: |
+          python -m venv venv
+          if [ -d venv/Scripts ]; then BIN=venv/Scripts; else BIN=venv/bin; fi
+          VERSION=$(ls embedded | head -1 | cut -d- -f2)
+          "$BIN/python" -m pip install --upgrade pip
+          "$BIN/python" -m pip install --find-links embedded --only-binary neuroflow "neuroflow==$VERSION"
+          "$BIN/python" -m pip list
+          "$BIN/opennve" version
+          "$BIN/neuroflow" --version
+          "$BIN/python" -c "import neuroflow, opennve, neuromorphic_drivers; from neuroflow.embedded import embedded_opennve, conflict; assert embedded_opennve() == opennve.__version__ and conflict() is None; print('NeuroFlow with openNVE', opennve.__version__)"
