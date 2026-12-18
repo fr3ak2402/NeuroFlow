@@ -2,6 +2,12 @@
 
 ## [1.1.0] - unreleased
 
+### Tile thresholds
+
+- New tool **Tile thresholds** (Models): how many tiles a higher `min_events` would save from
+  the model and how many detections and blocks it would lose, with the suggested thresholds
+  highlighted (needs openNVE with `tile-thresholds`).
+
 ### openNVE embedded
 
 - The CI builds **NeuroFlow wheels with openNVE embedded** (`neuroflow-with-opennve`), one per

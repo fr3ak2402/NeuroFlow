@@ -289,6 +289,40 @@ def workflow_benchmark(request: dict) -> int:
     return 0
 
 
+def tile_thresholds(request: dict) -> int:
+    import opennve
+
+    from .tools import PROGRESS_MARK
+
+    if not hasattr(opennve, "analyze_tile_thresholds"):
+        say(f"error: openNVE {opennve.__version__} has no tile threshold analysis (needs openNVE with tile-thresholds)")
+        return 1
+    params = request["params"]
+    try:
+        thresholds = parse_batch_sizes(params.get("thresholds"), "thresholds") or None
+    except ValueError as error:
+        say(f"error: {error}")
+        return 1
+
+    def progress(line: str) -> None:
+        say(line)
+        if line.startswith("Running"):
+            print(PROGRESS_MARK + json.dumps({"fraction": 0.1, "stage": "running the workflow up to the agent"}), flush=True)
+
+    root = pathlib.Path(request["root"])
+    output = pathlib.Path(params.get("output") or "output")
+    report_data = opennve.analyze_tile_thresholds(
+        request["files"]["workflows"], params["workflow"], recording=params.get("recording"), thresholds=thresholds,
+        blocks=params.get("blocks"), output=output if output.is_absolute() else root / output, say=progress,
+    )
+    say("")
+    say(opennve.tile_thresholds_report(report_data))
+    if report_data.get("folder"):
+        report_data["folder"] = _relative(report_data["folder"], root)
+    report(report_data)
+    return 0
+
+
 def _shrink(values, size: int = 256):
     """A pixel map summed into blocks, at most size pixels wide (for the browser)."""
     import numpy as np
@@ -376,7 +410,7 @@ def check(request: dict) -> int:
 
 
 TOOLS = {"quantize": quantize, "compile": compile_model, "transfer": transfer, "benchmark": benchmark, "check": check,
-         "workflow-benchmark": workflow_benchmark, "evaluate": evaluate}
+         "workflow-benchmark": workflow_benchmark, "evaluate": evaluate, "tile-thresholds": tile_thresholds}
 
 
 def main() -> int:
