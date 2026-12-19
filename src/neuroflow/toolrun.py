@@ -323,6 +323,50 @@ def tile_thresholds(request: dict) -> int:
     return 0
 
 
+def tile_filter(request: dict) -> int:
+    import opennve
+
+    from .tools import PROGRESS_MARK
+
+    if not hasattr(opennve, "train_tile_filter"):
+        say(f"error: openNVE {opennve.__version__} has no tile filter (needs openNVE with tile-filter)")
+        return 1
+    params = request["params"]
+    root = pathlib.Path(request["root"])
+    recordings = params.get("recordings") or None
+    count = len(recordings) if recordings else 1
+    seen = 0
+
+    def progress(line: str) -> None:
+        nonlocal seen
+        say(line)
+        if line.startswith("Running"):
+            seen += 1
+            print(PROGRESS_MARK + json.dumps({"fraction": 0.05 + 0.8 * (seen - 1) / count,
+                                              "stage": f"running the workflow up to the agent ({seen} / {count})"}), flush=True)
+        elif line.startswith("Training"):
+            print(PROGRESS_MARK + json.dumps({"fraction": 0.88, "stage": "training"}), flush=True)
+
+    output = pathlib.Path(params.get("output") or "models/tile_filter.json")
+    try:
+        report_data = opennve.train_tile_filter(
+            request["files"]["workflows"], params["workflow"],
+            recordings=recordings,  # the job runs in the project folder
+            output=output if output.is_absolute() else root / output, recall=params.get("recall", 0.995),
+            blocks=params.get("blocks"), say=progress,
+        )
+    except ValueError as error:
+        say(f"error: {error}")
+        return 1
+    report_data.pop("model", None)
+    say("")
+    say(opennve.tile_filter_report(report_data))
+    if report_data.get("filter"):
+        report_data["filter"] = _relative(report_data["filter"], root)
+    report(report_data)
+    return 0
+
+
 def _shrink(values, size: int = 256):
     """A pixel map summed into blocks, at most size pixels wide (for the browser)."""
     import numpy as np
@@ -410,7 +454,8 @@ def check(request: dict) -> int:
 
 
 TOOLS = {"quantize": quantize, "compile": compile_model, "transfer": transfer, "benchmark": benchmark, "check": check,
-         "workflow-benchmark": workflow_benchmark, "evaluate": evaluate, "tile-thresholds": tile_thresholds}
+         "workflow-benchmark": workflow_benchmark, "evaluate": evaluate, "tile-thresholds": tile_thresholds,
+         "tile-filter": tile_filter}
 
 
 def main() -> int:

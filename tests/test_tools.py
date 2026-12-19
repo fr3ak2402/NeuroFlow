@@ -39,7 +39,7 @@ def test_workflow_benchmark_offers_gpu_and_npu():
 
 def test_tool_list_and_command(client):
     ids = [item["id"] for item in client.get("/api/tools").json()]
-    assert ids == ["quantize", "compile", "transfer", "benchmark", "workflow-benchmark", "tile-thresholds", "evaluate", "check"]
+    assert ids == ["quantize", "compile", "transfer", "benchmark", "workflow-benchmark", "tile-thresholds", "tile-filter", "evaluate", "check"]
     answer = client.post("/api/tools/command", json={"tool": "quantize", "params": {
         "agent": "net", "data": ["data/recording.h5"], "qat": True, "epochs": 5, "target_share": 0.6, "stride": 9}}).json()
     assert answer["error"] is None

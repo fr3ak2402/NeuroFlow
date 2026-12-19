@@ -238,6 +238,25 @@ TOOLS: list[dict[str, typing.Any]] = [
         ],
     },
     {
+        "id": "tile-filter",
+        "title": "Tile filter",
+        "summary": "train a small filter that drops the tiles in which the agent finds nothing, before the model",
+        "command": "tile-filter train",
+        "fields": [
+            {"name": "workflow", "label": "Workflow", "type": "workflow", "required": True,
+             "help": "runs up to its agent on the recordings; the filter learns which tiles the agent selects"},
+            {"name": "recordings", "label": "Recordings", "type": "recordings", "flag": "--recording",
+             "placeholder": "the workflow's source",
+             "help": "with insects and with what usually causes events without them (plants in the wind, noise)"},
+            {"name": "recall", "label": "Keep of the detections", "type": "float", "default": 0.995, "flag": "--recall",
+             "help": "share of the tiles the agent selects that the filter must keep (checked on held-out blocks)"},
+            {"name": "blocks", "label": "Blocks", "type": "int", "flag": "--blocks", "placeholder": "all",
+             "help": "only the first blocks of each recording (quicker)"},
+            {"name": "output", "label": "Filter file", "type": "text", "flag": "--output", "advanced": True,
+             "placeholder": "models/tile_filter.json", "help": "relative to the project folder"},
+        ],
+    },
+    {
         "id": "evaluate",
         "title": "Evaluate",
         "summary": "compare the events a workflow found (CSV) with a labeled recording: false positives, false negatives, precision, recall",
@@ -352,7 +371,7 @@ def clean_params(project: Project, tool_id: str, params: dict) -> dict:
                 raise ValueError(f"{cleaned[key]}: not found")
         if cleaned.get("bin_ms") is not None and cleaned["bin_ms"] <= 0:
             raise ValueError("Time bins: more than 0 ms")
-    if tool_id in ("workflow-benchmark", "tile-thresholds") and project.workflows is None:
+    if tool_id in ("workflow-benchmark", "tile-thresholds", "tile-filter") and project.workflows is None:
         raise ValueError("the project has no workflows.json")
     if tool_id in ("quantize", "compile") and project.frames is None:
         raise ValueError("the project has no frames.json")
@@ -367,7 +386,7 @@ def command_line(project: Project, tool_id: str, params: dict) -> list[str]:
     """The same job as an openNVE command, relative to the project folder."""
     spec = tool(tool_id)
     rel = project.relative
-    argv = ["opennve", spec["command"]]
+    argv = ["opennve", *spec["command"].split()]
     if tool_id == "check":
         argv += [rel(getattr(project, kind)) for kind in params.get("files", []) if getattr(project, kind) is not None]
         if params.get("load"):
@@ -375,7 +394,7 @@ def command_line(project: Project, tool_id: str, params: dict) -> list[str]:
         return argv
     if tool_id in ("quantize", "compile", "benchmark"):
         argv.append(rel(project.agents) or "agents.json")
-    if tool_id in ("workflow-benchmark", "tile-thresholds"):
+    if tool_id in ("workflow-benchmark", "tile-thresholds", "tile-filter"):
         argv.append(rel(project.workflows) or "workflows.json")
     for field in spec["fields"]:
         name = field["name"]

@@ -24,6 +24,7 @@
     Terminal,
     Trash2,
     Filter,
+    Funnel,
   } from '@lucide/svelte';
   import { toolsApi, type Job, type JobData, type ModelFile, type ProjectInfo, type Tool } from '../api';
   import ToolField from './ToolField.svelte';
@@ -33,7 +34,7 @@
 
   let { project, onsaved }: { project: ProjectInfo | null; onsaved?: () => void } = $props();
 
-  const icons: Record<string, typeof Binary> = { quantize: Binary, compile: Microchip, transfer: ArrowRightLeft, benchmark: Gauge, 'workflow-benchmark': Timer, 'tile-thresholds': Filter, evaluate: Target, check: ListChecks };
+  const icons: Record<string, typeof Binary> = { quantize: Binary, compile: Microchip, transfer: ArrowRightLeft, benchmark: Gauge, 'workflow-benchmark': Timer, 'tile-thresholds': Filter, 'tile-filter': Funnel, evaluate: Target, check: ListChecks };
   const STORE = 'neuroflow.tools';
 
   let tools = $state<Tool[]>([]);
@@ -57,7 +58,7 @@
 
   const tool = $derived(tools.find((t) => t.id === toolId));
   // the part of the guide for the chosen tool
-  const helpSection = $derived(({ quantize: 'quantize', compile: 'compile', transfer: 'transfer-weights', benchmark: 'benchmark', 'workflow-benchmark': 'workflow-benchmark', 'tile-thresholds': 'tile-thresholds', evaluate: 'evaluate', check: 'check-configuration' } as Record<string, string>)[toolId] ?? '');
+  const helpSection = $derived(({ quantize: 'quantize', compile: 'compile', transfer: 'transfer-weights', benchmark: 'benchmark', 'workflow-benchmark': 'workflow-benchmark', 'tile-thresholds': 'tile-thresholds', 'tile-filter': 'tile-filter', evaluate: 'evaluate', check: 'check-configuration' } as Record<string, string>)[toolId] ?? '');
   const params = $derived(values[toolId] ?? {});
   const fields = $derived(tool?.fields.filter((f) => visible(f.show_if, params)) ?? []);
   const basic = $derived(fields.filter((f) => !f.advanced));

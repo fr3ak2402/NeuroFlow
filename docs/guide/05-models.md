@@ -165,6 +165,16 @@ The table has one row per threshold: the **tiles** left, the **model work** comp
 
 The numbers compare with what the model found, not with the truth: set a threshold in frames.json and check it with **Evaluate** and a labeled recording before you rely on it. Thresholds below the configured one cannot be computed — the model never saw those tiles; set `"min_events": 1` to see all.
 
+## Tile filter
+
+A threshold on the event count cannot tell a small insect with few events from a tile of scattered noise. The **tile filter** can: a tiny network that looks at how the events of a tile are arranged (how many, how concentrated, how clustered, how spread out) and drops the tiles in which the agent would find nothing — before the model, so the model gets less work. It costs well under a millisecond per frame.
+
+1. Choose the **Workflow** and one or more **Recordings**: some with insects and some with what usually causes events without them (plants in the wind, noise, light changes). The more tiles with detections, the better.
+2. **Keep of the detections**: the share of the tiles the agent selects that the filter must keep, 0.995 = 99.5 %.
+3. Start. The workflow runs up to its agent on each recording; the filter learns which tiles the agent selected, on 80 % of the blocks, and its threshold is chosen on the other 20 %.
+
+The report shows, on those held-out blocks, how many tiles the filter keeps (the model's work) and how many of the agent's detections, and what share of the tiles `min_events` would keep for the same recall. The filter is saved (by default `models/tile_filter.json`); add the step **tile_filter** before the agent in the workflow editor, with this file as **filter**. Then compare with **Workflow benchmark** and check the detections with **Evaluate** and a labeled recording: the filter learns what the model finds, not the truth. A lower **threshold** in the step keeps more tiles.
+
 ## Evaluate
 
 Answers *how good is the model on my data?* — like the evaluation of the old program: the events a workflow found are compared with a **labeled recording**, event by event, and counted as true positives, false positives, false negatives and true negatives.

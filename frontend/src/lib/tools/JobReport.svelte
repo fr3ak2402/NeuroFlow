@@ -598,6 +598,47 @@
     </p>
     {#if report.folder}<span class="chip self-start">{report.folder}</span>{/if}
   </div>
+{:else if job.tool === 'tile-filter' && job.report}
+  {@const held = report.validation}
+  <div class="flex flex-col gap-3">
+    <div class="flex flex-wrap gap-3">
+      <div class="rounded-lg border border-ink-800 px-4 py-3">
+        <div class="text-xs text-ink-400">Model work with the filter</div>
+        <div class="font-mono text-2xl text-ink-100">{(held.kept * 100).toFixed(1)} %</div>
+        <div class="text-xs text-ink-400">of the tiles</div>
+      </div>
+      <div class="rounded-lg border border-ink-800 px-4 py-3">
+        <div class="text-xs text-ink-400">Detections kept</div>
+        <div class={['font-mono text-2xl', held.recall < report.recall_target ? 'text-amber-400' : 'text-ink-100']}>{(held.recall * 100).toFixed(2)} %</div>
+        <div class="text-xs text-ink-400">{held.dropped_selected} of {held.selected} dropped (target {(report.recall_target * 100).toFixed(1)} %)</div>
+      </div>
+      <div class="rounded-lg border border-ink-800 px-4 py-3">
+        <div class="text-xs text-ink-400">min_events for the same recall</div>
+        <div class="font-mono text-2xl text-ink-300">{(held.kept_by_min_events * 100).toFixed(1)} %</div>
+        <div class="text-xs text-ink-400">of the tiles (<span class="font-mono">min_events {held.min_events_same_recall}</span>)</div>
+      </div>
+    </div>
+    <div class="text-sm text-ink-300">
+      Held-out blocks: {held.tiles} tiles, {held.selected} selected by the agent; training: {report.train.tiles} tiles. Threshold
+      <span class="font-mono">{report.threshold.toFixed(3)}</span>.
+    </div>
+    {#if report.warning}
+      <div class="flex items-center gap-2 text-sm text-amber-400"><CircleAlert class="size-4" />{report.warning}</div>
+    {/if}
+    {#if report.filter}
+      <div class="flex flex-wrap items-center gap-2 text-sm">
+        <span class="chip">{report.filter}</span>
+        <span class="text-ink-400">add the step</span>
+        <span class="font-mono text-ink-200">tile_filter</span>
+        <span class="text-ink-400">before the agent with filter</span>
+        <span class="font-mono text-ink-200">{report.step_filter ?? report.filter}</span>
+      </div>
+    {/if}
+    <p class="text-xs text-ink-400">
+      The filter learns what the model finds, not the truth: compare with Workflow benchmark and check the detections with Evaluate
+      and a labeled recording. A lower threshold in the step keeps more tiles.
+    </p>
+  </div>
 {:else if job.tool === 'evaluate' && job.report}
   <EvaluationReport {report} />
 {:else if job.tool === 'check' && job.report}

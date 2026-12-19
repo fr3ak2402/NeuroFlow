@@ -8,6 +8,14 @@
   the model and how many detections and blocks it would lose, with the suggested thresholds
   highlighted (needs openNVE with `tile-thresholds`).
 
+### Tile filter
+
+- New tool **Tile filter** (Models): trains openNVE's small learned filter that drops the tiles
+  in which the agent finds nothing, before the model; the report shows the model work left and the
+  detections kept on held-out blocks, compared with `min_events`. The step `tile_filter` (icon
+  funnel) goes before the agent in the editor. The internal steps of openNVE's analysis tools
+  are no longer listed in the editor.
+
 ### openNVE embedded
 
 - The CI builds **NeuroFlow wheels with openNVE embedded** (`neuroflow-with-opennve`), one per
