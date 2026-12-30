@@ -38,6 +38,14 @@ The live view shows short windows, so it collects them into **blocks of one seco
 
 When you record only the target pixels, nothing is recorded while it rains.
 
+## Tile filter
+
+The switch **Tile filter** (below the rain detection) puts a trained tile filter in front of the agent, as the workflow step **tile_filter** does: tiles the filter rejects do not go to the model. Train a filter first under **Models → Tile filter** (or `opennve tile-filter train`); the live view lists the filter files of the project (`models/tile_filter.json` first). It needs a frame with tiles.
+
+The dropped tiles are **darkened with a dark red frame** (with the tile grid on); the box at the bottom left of the image says how many tiles go to the model (*12 / 69 tiles to the model (17 %)*) and how long the filter took. **Threshold** overrides the threshold of the filter: lower keeps more tiles, higher drops more; empty uses the filter's own. The switch, the filter and the threshold change at once, also while the view runs, so with a recording you see directly whether insects are dropped.
+
+![Tile filter in the live view](../live-tile-filter.png)
+
 ## Start, stop and the position in a recording
 
 **Start** begins, **Stop** ends. For recordings a slider below the image shows the position:

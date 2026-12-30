@@ -10,6 +10,10 @@
 
 ### Tile filter
 
+- Live view: switch **Tile filter** with the filter file and an optional threshold; the dropped
+  tiles are darkened with a dark red frame, the image says how many tiles go to the model. Can be
+  switched while the view runs (`tile_filter`, `tile_filter_file`, `tile_filter_threshold`;
+  `GET /api/live/tile-filters`).
 - New tool **Tile filter** (Models): trains openNVE's small learned filter that drops the tiles
   in which the agent finds nothing, before the model; the report shows the model work left and the
   detections kept on held-out blocks, compared with `min_events`. The step `tile_filter` (icon

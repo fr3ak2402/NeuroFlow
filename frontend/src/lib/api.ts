@@ -56,6 +56,9 @@ export interface LiveSettings {
   rain?: boolean;
   rain_settings?: RainSettings | null;
   max_rate?: number | null;
+  tile_filter?: boolean;
+  tile_filter_file?: string | null;
+  tile_filter_threshold?: number | null;
 }
 
 export interface RainSettings {
@@ -74,7 +77,10 @@ export interface RainSettings {
   scope?: 'all' | 'camera';
 }
 
-export type LiveDisplay = Pick<LiveSettings, 'tiles' | 'detections' | 'pixels' | 'layout' | 'rain' | 'max_rate'>;
+export type LiveDisplay = Pick<
+  LiveSettings,
+  'tiles' | 'detections' | 'pixels' | 'layout' | 'rain' | 'max_rate' | 'tile_filter' | 'tile_filter_file' | 'tile_filter_threshold'
+>;
 
 export interface RecordingInfo {
   path: string;
@@ -204,6 +210,7 @@ export const api = {
   liveStop: () => request<LiveStatus>('POST', '/api/live/stop'),
   liveStatus: () => request<LiveStatus>('GET', '/api/live/status'),
   liveDisplay: (display: LiveDisplay) => request<LiveStatus>('POST', '/api/live/display', display),
+  liveTileFilters: () => request<{ available: boolean; files: string[] }>('GET', '/api/live/tile-filters'),
   liveRain: () => request<{ available: boolean; defaults: Partial<RainSettings> }>('GET', '/api/live/rain'),
   liveSeek: (position_s: number) => request<LiveStatus>('POST', '/api/live/seek', { position_s }),
   liveRecord: (path?: string, max_s?: number | null, only_targets = false) =>
