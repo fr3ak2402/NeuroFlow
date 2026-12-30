@@ -11,7 +11,8 @@
     GET  /api/cameras                   connected and configured cameras
     POST /api/live/start                start the live view (see live.LiveSettings)
     POST /api/live/stop                 stop it
-    POST /api/live/display              show or hide tile grid, detected tiles, target pixels, rain detection (while running)
+    POST /api/live/display              show or hide tile grid, detected tiles, target pixels, rain detection, tile filter (while running)
+    GET  /api/live/tile-filters         tile filter files of the project (the live view's tile filter)
     GET  /api/live/rain                 rain detection available? default thresholds
     POST /api/live/seek                 jump to a position of the running recording ({"position_s": ...})
     GET  /api/recordings/info?path=     length, size and resolution of a recording
@@ -357,6 +358,13 @@ def create_app(project: Project) -> FastAPI:
             return live.display(changes)
         except ValueError as error:
             raise fail(error)
+
+    @app.get("/api/live/tile-filters")
+    def live_tile_filters():
+        """Whether openNVE can filter tiles, and the tile filter files of the project."""
+        from .live import tile_filter_available, tile_filters
+
+        return {"available": tile_filter_available(), "files": tile_filters(project.root)}
 
     @app.get("/api/live/rain")
     def live_rain():

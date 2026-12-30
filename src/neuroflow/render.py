@@ -10,6 +10,7 @@ import numpy as np
 TILE_COLOR = (90, 90, 110)
 SELECTED_COLOR = (250, 204, 21)  # selected tiles of an agent
 PIXEL_COLOR = (236, 72, 153)  # target pixels of a segmentation agent
+DROPPED_COLOR = (130, 45, 45)  # tiles the tile filter dropped (the model does not see them)
 MAX_WIDTH = 1920
 
 
@@ -55,6 +56,18 @@ def draw_results(image: np.ndarray, results: typing.Iterable, tiles: bool = True
             if prediction.label:
                 labels[prediction.label] = labels.get(prediction.label, 0) + 1
     return {"selected_tiles": selected_tiles, "target_pixels": target_pixels, "labels": labels}
+
+
+def draw_dropped(image: np.ndarray, tiles) -> None:
+    """Tiles the tile filter dropped: darkened, with a red frame (RGB image)."""
+    height, width = image.shape[:2]
+    for tile in tiles:
+        y0, x0 = max(int(tile.y), 0), max(int(tile.x), 0)
+        y1, x1 = min(int(tile.y + tile.height), height), min(int(tile.x + tile.width), width)
+        if y1 > y0 and x1 > x0:
+            region = image[y0:y1, x0:x1]
+            region[...] = (region.astype(np.uint16) * 2 // 5).astype(np.uint8)
+        _rectangle(image, tile.x, tile.y, tile.width, tile.height, DROPPED_COLOR)
 
 
 def _rectangle(image: np.ndarray, x: int, y: int, w: int, h: int, color, thickness: int = 1) -> None:

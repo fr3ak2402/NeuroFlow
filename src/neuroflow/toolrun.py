@@ -13,6 +13,7 @@ import io
 import json
 import os
 import pathlib
+import re
 import sys
 import traceback
 
@@ -289,6 +290,97 @@ def workflow_benchmark(request: dict) -> int:
     return 0
 
 
+def tile_thresholds(request: dict) -> int:
+    import opennve
+
+    from .tools import PROGRESS_MARK
+
+    if not hasattr(opennve, "analyze_tile_thresholds"):
+        say(f"error: openNVE {opennve.__version__} has no tile threshold analysis (needs openNVE with tile-thresholds)")
+        return 1
+    params = request["params"]
+    try:
+        thresholds = parse_batch_sizes(params.get("thresholds"), "thresholds") or None
+    except ValueError as error:
+        say(f"error: {error}")
+        return 1
+
+    def progress(line: str) -> None:
+        say(line)
+        if line.startswith("Running"):
+            print(PROGRESS_MARK + json.dumps({"fraction": 0.1, "stage": "running the workflow up to the agent"}), flush=True)
+
+    root = pathlib.Path(request["root"])
+    output = pathlib.Path(params.get("output") or "output")
+    report_data = opennve.analyze_tile_thresholds(
+        request["files"]["workflows"], params["workflow"], recording=params.get("recording"), thresholds=thresholds,
+        blocks=params.get("blocks"), output=output if output.is_absolute() else root / output, say=progress,
+    )
+    say("")
+    say(opennve.tile_thresholds_report(report_data))
+    if report_data.get("folder"):
+        report_data["folder"] = _relative(report_data["folder"], root)
+    report(report_data)
+    return 0
+
+
+def tile_filter(request: dict) -> int:
+    import inspect
+
+    import opennve
+
+    from .tools import PROGRESS_MARK
+
+    if not hasattr(opennve, "train_tile_filter"):
+        say(f"error: openNVE {opennve.__version__} has no tile filter (needs openNVE with tile-filter)")
+        return 1
+    params = request["params"]
+    newer = ("target", "sample", "files", "validation", "pattern", "labels", "validation_labels")
+    if "target" not in inspect.signature(opennve.train_tile_filter).parameters and (
+            any(params.get(key) for key in newer if key != "target") or params.get("target", "agent") != "agent"):
+        say(f"error: openNVE {opennve.__version__} cannot learn from labels, sample or use validation recordings "
+            "(needs a newer openNVE)")
+        return 1
+    root = pathlib.Path(request["root"])
+    recordings = list(params.get("recordings") or []) + ([params["pattern"]] if params.get("pattern") else [])
+    validation = params.get("validation") or None
+    count_match = re.compile(r"\((\d+) / (\d+)\) \.\.\.$")
+
+    def progress(line: str) -> None:
+        say(line)
+        if line.startswith("Running"):
+            match = count_match.search(line)
+            done, total = (int(match[1]), int(match[2])) if match else (1, 1)
+            stage = line[len("Running "):].rstrip(" .")
+            print(PROGRESS_MARK + json.dumps({"fraction": 0.05 + 0.8 * (done - 1) / total, "stage": stage}), flush=True)
+        elif line.startswith("Training"):
+            print(PROGRESS_MARK + json.dumps({"fraction": 0.88, "stage": "training"}), flush=True)
+
+    output = pathlib.Path(params.get("output") or "models/tile_filter.json")
+    try:
+        targets = [int(value) for value in params["labels"].split(",") if value.strip()] if params.get("labels") else [2]
+        report_data = opennve.train_tile_filter(
+            request["files"]["workflows"], params["workflow"],
+            recordings=recordings or None,  # the job runs in the project folder
+            output=output if output.is_absolute() else root / output, recall=params.get("recall", 0.995),
+            blocks=params.get("blocks"), say=progress, target=params.get("target", "agent"), targets=targets,
+            min_label_events=params.get("min_label_events", 1), sample=params.get("sample"), files=params.get("files"),
+            validation_recordings=validation,
+            **({"validation_targets": [int(value) for value in params["validation_labels"].split(",") if value.strip()]}
+               if params.get("validation_labels") else {}),
+        )
+    except ValueError as error:
+        say(f"error: {error}")
+        return 1
+    report_data.pop("model", None)
+    say("")
+    say(opennve.tile_filter_report(report_data))
+    if report_data.get("filter"):
+        report_data["filter"] = _relative(report_data["filter"], root)
+    report(report_data)
+    return 0
+
+
 def _shrink(values, size: int = 256):
     """A pixel map summed into blocks, at most size pixels wide (for the browser)."""
     import numpy as np
@@ -376,7 +468,8 @@ def check(request: dict) -> int:
 
 
 TOOLS = {"quantize": quantize, "compile": compile_model, "transfer": transfer, "benchmark": benchmark, "check": check,
-         "workflow-benchmark": workflow_benchmark, "evaluate": evaluate}
+         "workflow-benchmark": workflow_benchmark, "evaluate": evaluate, "tile-thresholds": tile_thresholds,
+         "tile-filter": tile_filter}
 
 
 def main() -> int:

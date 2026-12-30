@@ -1,8 +1,8 @@
 <script lang="ts">
   import PageHeader from '../ui/PageHeader.svelte';
   import { onMount } from 'svelte';
-  import { Camera, Circle, CircleAlert, CircleStop, CloudRain, Columns2, FileVideo, FolderOpen, Link2, Play, RefreshCw, Radio, Rows2, SkipBack, Square } from '@lucide/svelte';
-  import { api, liveStream, type Cameras, type LiveSettings, type LiveStatus, type ProjectInfo, type RainSettings, type RecordingInfo } from '../api';
+  import { Camera, Circle, CircleAlert, CircleStop, CloudRain, Funnel, Columns2, FileVideo, FolderOpen, Link2, Play, RefreshCw, Radio, Rows2, SkipBack, Square } from '@lucide/svelte';
+  import { api, liveStream, type Cameras, type LiveDisplay, type LiveSettings, type LiveStatus, type ProjectInfo, type RainSettings, type RecordingInfo } from '../api';
   import Stat from '../ui/Stat.svelte';
   import Toggle from '../ui/Toggle.svelte';
 
@@ -28,6 +28,13 @@
   let tiles = $state(true);
   let detections = $state(true);
   let pixels = $state(true);
+  // tile filter (openNVE tile-filter train): drops tiles before the agent
+  let filterOn = $state(false);
+  let filterAvailable = $state(false);
+  let filterFiles = $state<string[]>([]);
+  let filterFile = $state('');
+  let filterThreshold = $state<number | null>(null);
+
   // rain detection (openNVE 2.0): while it rains the agent pauses
   let rainOn = $state(false);
   let rainAvailable = $state(false);
@@ -55,6 +62,7 @@
   let dragging = $state<number | null>(null);
   let playing = $state<string | null>(null); // the recording the running view plays
   let header = $state<Record<string, any>>({});
+  const tileFilter = $derived((header.tile_filter ?? null) as null | { file: string; tiles: number; kept: number; threshold: number; ms: number });
   const rain = $derived((header.rain ?? null) as null | {
     raining: boolean;
     features: Record<string, Record<string, number>>;
@@ -193,7 +201,10 @@
       ? { rain: rainOn, rain_settings: { ...rainSettings, scope: rainSettings.scope ?? 'all' } }
       : {};
     const ratePart = kind === 'camera' ? { max_rate: maxRate || null } : {};
-    return { source, window_ms: windowMs || null, frame: frame || null, agent: agent || null, tiles, detections, pixels, layout, ...rainPart, ...ratePart };
+    const filterPart = filterAvailable
+      ? { tile_filter: filterOn && Boolean(frame), tile_filter_file: filterFile || null, tile_filter_threshold: filterThreshold ?? null }
+      : {};
+    return { source, window_ms: windowMs || null, frame: frame || null, agent: agent || null, tiles, detections, pixels, layout, ...rainPart, ...ratePart, ...filterPart };
   }
 
   async function start() {
@@ -211,13 +222,26 @@
   }
 
   // overlays change at once, without restarting the view
-  async function display(change: { tiles?: boolean; detections?: boolean; pixels?: boolean; layout?: 'row' | 'column'; rain?: boolean; max_rate?: number | null }) {
+  async function display(change: LiveDisplay) {
     if (!running) return;
     try {
       await api.liveDisplay(change);
+      message = null;
     } catch (error) {
       message = (error as Error).message;
+      if (change.tile_filter) filterOn = false;
     }
+  }
+
+  function loadTileFilters() {
+    api
+      .liveTileFilters()
+      .then((answer) => {
+        filterAvailable = answer.available;
+        filterFiles = answer.files;
+        if (!filterFiles.includes(filterFile)) filterFile = filterFiles[0] ?? '';
+      })
+      .catch(() => (filterAvailable = false));
   }
 
   // recording the camera to an HDF5 file
@@ -311,6 +335,7 @@
 
   onMount(() => {
     loadCameras();
+    loadTileFilters();
     api
       .liveRain()
       .then((answer) => {
@@ -547,6 +572,53 @@
             </details>
           {/if}
         </div>
+        <div
+          class={['flex flex-col gap-2.5 rounded-lg border border-ink-700/70 bg-ink-900/50 p-3', (!filterAvailable || !filterFiles.length) && 'opacity-60']}
+        >
+          <Toggle
+            bind:checked={filterOn}
+            disabled={!filterAvailable || !filterFiles.length || !frame}
+            onchange={(on) => display({ tile_filter: on, tile_filter_file: filterFile || null })}
+          >
+            <span class="flex items-center gap-2"><Funnel class="size-3.5 text-rose-400" />Tile filter</span>
+          </Toggle>
+          <p class="text-[11px] leading-snug text-ink-500">
+            {#if !filterAvailable}
+              Needs openNVE with tile-filter.
+            {:else if !filterFiles.length}
+              No tile filter in the project yet: train one under Models → Tile filter.
+            {:else if !frame}
+              Needs a frame with tiles.
+            {:else}
+              Drops tiles before the model; dropped tiles are dark with a red frame.
+            {/if}
+          </p>
+          {#if filterAvailable && filterFiles.length}
+            <label class="flex flex-col gap-1 text-xs text-ink-300">
+              <span>Filter</span>
+              <select
+                class="field py-1 font-mono text-xs"
+                bind:value={filterFile}
+                onchange={() => filterOn && display({ tile_filter_file: filterFile || null })}
+              >
+                {#each filterFiles as file (file)}<option value={file}>{file}</option>{/each}
+              </select>
+            </label>
+            <label class="flex items-center justify-between gap-2 text-xs text-ink-300" title="Lower keeps more tiles; empty: the filter's own threshold">
+              <span>Threshold</span>
+              <input
+                class="field w-20 py-1 text-right font-mono text-xs"
+                type="number"
+                min="0"
+                max="1"
+                step="0.01"
+                placeholder={tileFilter ? String(tileFilter.threshold) : 'own'}
+                bind:value={filterThreshold}
+                onchange={() => filterOn && display({ tile_filter_threshold: filterThreshold ?? null })}
+              />
+            </label>
+          {/if}
+        </div>
       </section>
 
       {#if kind === 'camera'}
@@ -687,6 +759,13 @@
         {#if recordingNow}
           <div class="absolute top-4 left-4 z-10 flex items-center gap-2 rounded-full bg-black/60 px-3 py-1 font-mono text-xs text-white backdrop-blur">
             <span class="size-2 animate-pulse rounded-full bg-rose-500"></span>REC {clockText(recordingNow.seconds)}
+          </div>
+        {/if}
+        {#if tileFilter}
+          <div class="absolute bottom-4 left-4 z-10 flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1 font-mono text-xs text-white backdrop-blur">
+            <Funnel class="size-3.5 text-rose-300" />
+            {tileFilter.kept} / {tileFilter.tiles} tiles to the model ({tileFilter.tiles ? Math.round((100 * tileFilter.kept) / tileFilter.tiles) : 100} %)
+            · {number(tileFilter.ms, 2)} ms
           </div>
         {/if}
         {#if rain}

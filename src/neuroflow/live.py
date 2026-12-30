@@ -15,6 +15,7 @@ import contextlib
 import dataclasses
 import datetime
 import json
+import os
 import pathlib
 import queue
 import re
@@ -176,8 +177,13 @@ class LiveSettings:
     max_rate: cameras: the most events per second (millions) each camera sends, with the
         Event Rate Controller of the sensor (rate_limiter of the camera settings; models with it:
         SE1-S4, EVK4, EVK3 HD). Above it the sensor drops events. None: as in cameras.json.
-    tiles, detections, pixels, layout, rain and max_rate can be changed while the view runs
-    (LiveManager.display).
+    tile_filter: drop the tiles a tile filter (opennve tile-filter train) rejects before the agent
+        sees them; the dropped tiles are drawn red with the tile grid.
+    tile_filter_file: the filter (.json, relative to the project folder; None: the first one found,
+        models/tile_filter.json first). tile_filter_threshold: overrides its threshold (lower keeps
+        more tiles; None: the filter's).
+    tiles, detections, pixels, layout, rain, max_rate and the tile filter settings can be changed
+    while the view runs (LiveManager.display).
     """
 
     source: dict
@@ -191,6 +197,9 @@ class LiveSettings:
     rain: bool = False
     rain_settings: typing.Optional[dict] = None
     max_rate: typing.Optional[float] = None
+    tile_filter: bool = False
+    tile_filter_file: typing.Optional[str] = None
+    tile_filter_threshold: typing.Optional[float] = None
 
     @classmethod
     def from_dict(cls, data: dict) -> "LiveSettings":
@@ -215,11 +224,78 @@ class LiveSettings:
         if not isinstance(settings.rain, bool):
             raise ValueError("rain is true or false")
         settings.max_rate = check_max_rate(settings.max_rate)
+        check_tile_filter_settings(settings.tile_filter, settings.tile_filter_file, settings.tile_filter_threshold)
         from . import rain
 
         if settings.rain or (settings.rain_settings and rain.available()):
             settings.rain_settings = rain.check_settings(settings.rain_settings)
         return settings
+
+
+TILE_FILTER_KIND = "opennve tile filter"
+
+
+def tile_filter_available() -> bool:
+    """Whether this openNVE can filter tiles (TileFilter.apply)."""
+    try:
+        import opennve
+    except ImportError:
+        return False
+    return hasattr(getattr(opennve, "TileFilter", None), "apply")
+
+
+def tile_filters(root: pathlib.Path, limit: int = 2000) -> list[str]:
+    """Tile filter files of the project (relative paths, models/tile_filter.json first)."""
+    found = []
+    skip = {".git", "node_modules", "output", "__pycache__", ".venv", "venv", "data"}
+    seen = 0
+    for folder, folders, files in os.walk(root):
+        folders[:] = sorted(name for name in folders if name not in skip and not name.startswith("."))
+        for name in sorted(files):
+            if not name.endswith(".json"):
+                continue
+            seen += 1
+            if seen > limit:
+                break
+            path = pathlib.Path(folder) / name
+            try:
+                if path.stat().st_size > 1_000_000:
+                    continue
+                with open(path, encoding="utf-8") as handle:
+                    head = handle.read(200)
+            except OSError:
+                continue
+            if TILE_FILTER_KIND in head:
+                found.append(path.relative_to(root).as_posix())
+    return sorted(found, key=lambda item: (item != "models/tile_filter.json", item))
+
+
+def check_tile_filter_settings(on, file, threshold) -> None:
+    if not isinstance(on, bool):
+        raise ValueError("tile_filter is true or false")
+    if file is not None and (not isinstance(file, str) or not file):
+        raise ValueError("tile_filter_file is the path of a tile filter (.json) or null")
+    if threshold is not None and (isinstance(threshold, bool) or not isinstance(threshold, (int, float))
+                                  or not 0 <= threshold <= 1):
+        raise ValueError("tile_filter_threshold is a number between 0 and 1 or null")
+    if on and not tile_filter_available():
+        raise ValueError("the tile filter needs openNVE with tile-filter (TileFilter.apply): update openNVE")
+
+
+def load_tile_filter(root: pathlib.Path, file: typing.Optional[str]):
+    """(relative path, opennve.TileFilter) of the file, or of the first filter of the project."""
+    import opennve
+
+    if file is None:
+        files = tile_filters(root)
+        if not files:
+            raise ValueError("no tile filter in the project: train one (Models → Tile filter or opennve tile-filter train)")
+        file = files[0]
+    path = pathlib.Path(file)
+    path = path if path.is_absolute() else root / path
+    if not path.exists():
+        raise ValueError(f"tile filter not found: {file}")
+    return file, opennve.TileFilter.load(path)
 
 
 def target_events(window, result) -> np.ndarray:
@@ -491,6 +567,7 @@ class LiveSession:
         self.last_recording: typing.Optional[dict] = None
         self.synchronized: typing.Optional[bool] = None  # several cameras: sync primary and secondaries
         self.rain = None  # RainMonitor while the rain detection is on
+        self._filter: typing.Optional[tuple] = None  # (file, TileFilter) while the tile filter is on
         self.devices: dict = {}  # the opened cameras (opennve.EventCamera) by name, for the rate limiter
         self.original_limits: dict = {}  # their rate_limiter in cameras.json (back to it with max_rate None)
 
@@ -700,6 +777,15 @@ class LiveSession:
             self.rain = RainMonitor(self.settings.rain_settings)
         return self.rain
 
+    def _tile_filter(self):
+        """The TileFilter while the tile filter is on (loaded when it is switched on or changed)."""
+        if not self.settings.tile_filter:
+            self._filter = None
+            return None
+        if self._filter is None or self._filter[0] != (self.settings.tile_filter_file or self._filter[0]):
+            self._filter = load_tile_filter(self.project.root, self.settings.tile_filter_file)
+        return self._filter[1]
+
     def _groups(self, source):
         """([window or None per camera], same time) until the source ends."""
         if isinstance(source, Cameras):
@@ -708,7 +794,7 @@ class LiveSession:
             for window in source.windows(self.settings.window_ms):
                 yield [window], True
 
-    def _render(self, window, engine, frame_config, agent, size):
+    def _render(self, window, engine, frame_config, agent, size, tile_filter=None):
         """Image, header values and agent result of one window (None: an empty image)."""
         values: dict = {}
         result = None
@@ -725,8 +811,16 @@ class LiveSession:
 
                 engine = FrameEngine.from_config(frame_config, window.width, window.height)
             frame = engine.build_window(window)
-            image = render.frame_image(frame, self.settings.tiles)
             values["tiles"] = len(frame.tiles)
+            dropped = []
+            if tile_filter is not None and frame.tiles:
+                began = time.perf_counter()
+                dropped = tile_filter.apply(frame, self.settings.tile_filter_threshold)
+                values["filter_ms"] = (time.perf_counter() - began) * 1000
+                values["tiles_kept"] = len(frame.tiles)
+            image = render.frame_image(frame, self.settings.tiles)
+            if dropped and self.settings.tiles:
+                render.draw_dropped(image, dropped)
             if agent is not None:
                 result = agent.predict(frame)
                 values["inference_ms"] = round(result.inference_ms, 2)
@@ -784,6 +878,7 @@ class LiveSession:
                         self.stop_recording()
                 began = time.perf_counter()
                 monitor = self._rain_monitor()
+                tile_filter = self._tile_filter() if frame_config is not None else None
                 if monitor is not None:
                     for name, item in zip(names, windows):
                         if item is not None:
@@ -793,7 +888,7 @@ class LiveSession:
                     size = source.size(name) if multi else (window.width, window.height)
                     paused = monitor is not None and monitor.raining(name or "")
                     image, values, result, engines[index] = self._render(item, engines.get(index), frame_config,
-                                                                         None if paused else agent, size)
+                                                                         None if paused else agent, size, tile_filter)
                     images.append(image)
                     parts_values.append(values)
                     if recorder is not None and recorder.targets is not None and item is not None:
@@ -825,6 +920,15 @@ class LiveSession:
                         for label, count in values.get("labels", {}).items():
                             labels[label] = labels.get(label, 0) + count
                     header["labels"] = labels
+                if tile_filter is not None:
+                    seen = sum(values.get("tiles", 0) for values in parts_values)
+                    kept = sum(values.get("tiles_kept", values.get("tiles", 0)) for values in parts_values)
+                    header["tile_filter"] = {
+                        "file": self._filter[0], "tiles": seen, "kept": kept,
+                        "threshold": round(float(self.settings.tile_filter_threshold if self.settings.tile_filter_threshold
+                                                 is not None else tile_filter.threshold), 4),
+                        "ms": round(sum(values.get("filter_ms", 0.0) for values in parts_values), 2),
+                    }
                 if monitor is not None:
                     header["rain"] = monitor.status([name or "" for name in names])
                 if multi:
@@ -862,6 +966,8 @@ class LiveManager:
 
     def start(self, settings: dict) -> dict:
         parsed = LiveSettings.from_dict(settings)
+        if parsed.tile_filter:
+            load_tile_filter(self.project.root, parsed.tile_filter_file)  # an error now, not in the running view
         with self._lock:
             self._stop_session()
             self.hub.clear()
@@ -934,7 +1040,8 @@ class LiveManager:
                 self.session.stop_recording()
         return self.status()
 
-    DISPLAY = ("tiles", "detections", "pixels", "layout", "rain", "max_rate")
+    DISPLAY = ("tiles", "detections", "pixels", "layout", "rain", "max_rate", "tile_filter", "tile_filter_file",
+               "tile_filter_threshold")
 
     def display(self, changes: dict) -> dict:
         """Changes what is drawn (tiles, detections, pixels), the layout of several cameras, the
@@ -945,8 +1052,16 @@ class LiveManager:
             raise ValueError(f"only {', '.join(self.DISPLAY)} can be changed while the view runs, not {', '.join(sorted(unknown))}")
         if "max_rate" in changes:
             changes["max_rate"] = check_max_rate(changes["max_rate"])
-        if any(not isinstance(value, bool) for key, value in changes.items() if key not in ("layout", "max_rate")):
-            raise ValueError("tiles, detections, pixels and rain are true or false")
+        values = ("layout", "max_rate", "tile_filter_file", "tile_filter_threshold")
+        if any(not isinstance(value, bool) for key, value in changes.items() if key not in values):
+            raise ValueError("tiles, detections, pixels, rain and tile_filter are true or false")
+        if {"tile_filter", "tile_filter_file", "tile_filter_threshold"} & set(changes):
+            current = self.session.settings if self.session is not None else None
+            on = changes.get("tile_filter", current.tile_filter if current else False)
+            file = changes.get("tile_filter_file", current.tile_filter_file if current else None)
+            check_tile_filter_settings(on, file, changes.get("tile_filter_threshold"))
+            if on:
+                load_tile_filter(self.project.root, file)  # an error now, not in the running view
         if changes.get("rain"):
             from . import rain
 

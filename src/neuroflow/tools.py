@@ -220,6 +220,65 @@ TOOLS: list[dict[str, typing.Any]] = [
         ],
     },
     {
+        "id": "tile-thresholds",
+        "title": "Tile thresholds",
+        "summary": "how many tiles a higher min_events would save from the model, and how many detections it would lose",
+        "command": "tile-thresholds",
+        "fields": [
+            {"name": "workflow", "label": "Workflow", "type": "workflow", "required": True,
+             "help": "runs once up to its agent; then every threshold is computed from the noted tiles"},
+            {"name": "recording", "label": "Recording", "type": "recording", "flag": "--recording",
+             "placeholder": "the workflow's source", "help": "replaces the path of the first step"},
+            {"name": "thresholds", "label": "Thresholds", "type": "text", "flag": "--thresholds",
+             "placeholder": "1 to the event counts that occur", "help": "min_events values to compare, for instance 2,5,10,20"},
+            {"name": "blocks", "label": "Blocks", "type": "int", "flag": "--blocks", "placeholder": "all",
+             "help": "only the first blocks of the recording (quicker)"},
+            {"name": "output", "label": "Output folder", "type": "text", "flag": "--output", "advanced": True,
+             "placeholder": "output", "help": "gets tile_thresholds_<date>_<time>/ with report.json and report.txt"},
+        ],
+    },
+    {
+        "id": "tile-filter",
+        "title": "Tile filter",
+        "summary": "train a small filter that drops the tiles in which the agent finds nothing, before the model",
+        "command": "tile-filter train",
+        "fields": [
+            {"name": "workflow", "label": "Workflow", "type": "workflow", "required": True,
+             "help": "runs up to its agent on the recordings; the filter learns which tiles the agent selects"},
+            {"name": "target", "label": "Learn from", "type": "choice", "default": "agent", "flag": "--target",
+             "choices": ["agent", "labels"],
+             "labels": {"agent": "what the agent selects (runs the model)", "labels": "the labels of the recordings (no model)"},
+             "help": "labels: tiles with labeled insect events; quick on large training data, needs the label column l"},
+            {"name": "recordings", "label": "Recordings", "type": "recordings", "flag": "--recording",
+             "placeholder": "the workflow's source",
+             "help": "with insects and with what usually causes events without them (plants in the wind, noise)"},
+            {"name": "pattern", "label": "Folder or pattern", "type": "text", "flag": "--recording",
+             "placeholder": "data/train/**/*.h5",
+             "help": "all recordings in a folder or matching a pattern (** = any subfolder), for large training data"},
+            {"name": "files", "label": "Files", "type": "int", "flag": "--files", "placeholder": "all",
+             "help": "a random choice of this many recordings (the same every time)"},
+            {"name": "sample", "label": "Blocks per file", "type": "int", "flag": "--sample", "placeholder": "all",
+             "help": "only this many blocks per recording, spread over its whole length (HDF5 files jump there directly)"},
+            {"name": "validation", "label": "Validation recordings", "type": "recordings", "flag": "--validation-recording",
+             "placeholder": "the last 20 % of the blocks",
+             "help": "recordings not used in training: the workflow runs there with its agent and the threshold is chosen there"},
+            {"name": "recall", "label": "Keep of the detections", "type": "float", "default": 0.995, "flag": "--recall",
+             "help": "share of the targets the filter must keep (in the validation recordings)"},
+            {"name": "labels", "label": "Target labels", "type": "text", "flag": "--labels", "placeholder": "2 (insect)",
+             "show_if": {"target": "labels"}, "advanced": True, "help": "labels that are targets, for instance 2 or 2,3"},
+            {"name": "validation_labels", "label": "Target labels of the validation recordings", "type": "text",
+             "flag": "--validation-labels", "placeholder": "the same", "show_if": {"target": "labels"}, "advanced": True,
+             "help": "if they are coded differently, for instance 2 when the training data has 1 = insect"},
+            {"name": "min_label_events", "label": "Labeled events per tile", "type": "int", "default": 1,
+             "flag": "--min-label-events", "show_if": {"target": "labels"}, "advanced": True,
+             "help": "a tile counts as a target with at least this many target events"},
+            {"name": "blocks", "label": "First blocks", "type": "int", "flag": "--blocks", "placeholder": "all",
+             "advanced": True, "help": "only the first blocks of each recording"},
+            {"name": "output", "label": "Filter file", "type": "text", "flag": "--output", "advanced": True,
+             "placeholder": "models/tile_filter.json", "help": "relative to the project folder"},
+        ],
+    },
+    {
         "id": "evaluate",
         "title": "Evaluate",
         "summary": "compare the events a workflow found (CSV) with a labeled recording: false positives, false negatives, precision, recall",
@@ -334,7 +393,7 @@ def clean_params(project: Project, tool_id: str, params: dict) -> dict:
                 raise ValueError(f"{cleaned[key]}: not found")
         if cleaned.get("bin_ms") is not None and cleaned["bin_ms"] <= 0:
             raise ValueError("Time bins: more than 0 ms")
-    if tool_id == "workflow-benchmark" and project.workflows is None:
+    if tool_id in ("workflow-benchmark", "tile-thresholds", "tile-filter") and project.workflows is None:
         raise ValueError("the project has no workflows.json")
     if tool_id in ("quantize", "compile") and project.frames is None:
         raise ValueError("the project has no frames.json")
@@ -349,7 +408,7 @@ def command_line(project: Project, tool_id: str, params: dict) -> list[str]:
     """The same job as an openNVE command, relative to the project folder."""
     spec = tool(tool_id)
     rel = project.relative
-    argv = ["opennve", spec["command"]]
+    argv = ["opennve", *spec["command"].split()]
     if tool_id == "check":
         argv += [rel(getattr(project, kind)) for kind in params.get("files", []) if getattr(project, kind) is not None]
         if params.get("load"):
@@ -357,7 +416,7 @@ def command_line(project: Project, tool_id: str, params: dict) -> list[str]:
         return argv
     if tool_id in ("quantize", "compile", "benchmark"):
         argv.append(rel(project.agents) or "agents.json")
-    if tool_id == "workflow-benchmark":
+    if tool_id in ("workflow-benchmark", "tile-thresholds", "tile-filter"):
         argv.append(rel(project.workflows) or "workflows.json")
     for field in spec["fields"]:
         name = field["name"]
@@ -386,7 +445,7 @@ def command_line(project: Project, tool_id: str, params: dict) -> list[str]:
             if value:
                 argv.append(flag)
             continue
-        if field.get("default") is not None and value == field["default"] and name != "target":
+        if field.get("default") is not None and value == field["default"] and not (tool_id == "compile" and name == "target"):
             continue
         if field["type"] == "recordings":
             argv.append(flag)
