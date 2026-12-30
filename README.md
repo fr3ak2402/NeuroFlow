@@ -60,6 +60,18 @@ or install the file of your platform directly (`pip install neuroflow-1.1.0-cp31
 
 Do not install openNVE separately as well: both would use the same files, and `pip uninstall opennve` would remove NeuroFlow's openNVE too. NeuroFlow warns at the start if it finds both (and Settings shows "openNVE … (embedded)"). If openNVE is installed already: `pip uninstall opennve`, then install NeuroFlow.
 
+**Offline on Ubuntu ARM64** (Raspberry Pi, Jetson, Kria; Ubuntu 22.04 or newer): the CI artifact `neuroflow-deb-arm64` is a `.deb` with Python 3.14, NeuroFlow, openNVE and every dependency, so installing needs no internet connection and no Python on the computer:
+
+```sh
+sudo apt install ./neuroflow_1.1.0-1_arm64.deb    # installs to /opt/neuroflow
+neuroflow --version
+opennve version
+cd my-project && neuroflow                         # opens the browser; on a computer without display: neuroflow --web --host 0.0.0.0
+sudo apt remove neuroflow                          # removes it again
+```
+
+The package has OpenCV without its GUI part (no libGL needed) and no window: NeuroFlow opens the browser (a window needs GTK or Qt for the system's Python). Extras (TensorFlow, PyTorch) are not in it. `tools/build_deb.sh` builds the package.
+
 **From source** (development), NeuroFlow needs openNVE installed separately, as described in its [installation guide](https://github.com/fr3ak2402/openNVE/wiki/Installation):
 
 ```sh
