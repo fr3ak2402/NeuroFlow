@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import socket
 import sys
 import threading
@@ -101,8 +102,10 @@ def _run_window(app, port: typing.Optional[int]) -> int:
     try:
         webview.create_window("NeuroFlow", url, width=1440, height=900, min_size=(960, 640), background_color=background)
         webview.start()
-    except Exception as error:  # no GUI toolkit (Linux without GTK / Qt), no display
+    except Exception as error:  # no GUI toolkit (Linux without GTK / Qt, the offline package), no display
         print(f"neuroflow: no window possible ({error}); open {url} in a browser, Ctrl+C to quit", file=sys.stderr)
+        if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY") or sys.platform != "linux":
+            webbrowser.open(url)
         try:
             while thread.is_alive():
                 time.sleep(0.5)

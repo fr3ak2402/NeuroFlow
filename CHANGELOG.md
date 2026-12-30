@@ -8,6 +8,14 @@
   the model and how many detections and blocks it would lose, with the suggested thresholds
   highlighted (needs openNVE with `tile-thresholds`).
 
+### Offline package for Ubuntu ARM64
+
+- The CI builds `neuroflow-deb-arm64`: a `.deb` with Python 3.14 (python-build-standalone),
+  NeuroFlow, openNVE and every dependency in `/opt/neuroflow`, commands `neuroflow` and `opennve`;
+  installing needs no internet connection (`sudo apt install ./neuroflow_…_arm64.deb`). Checked
+  by installing and running it in Ubuntu 22.04 and 24.04 containers without network.
+- Without a window toolkit NeuroFlow now opens the browser itself.
+
 ### Tile filter
 
 - New tool **Tile filter** (Models): trains openNVE's small learned filter that drops the tiles
