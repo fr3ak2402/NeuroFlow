@@ -26,13 +26,14 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
 # 1. Python from python-build-standalone (the newest release with 3.14 for this architecture)
-ASSET_PATTERN="cpython-${PYTHON_MINOR}\.[0-9]+\+[0-9]+-${ARCH}-unknown-linux-gnu-install_only_stripped\.tar\.gz"
+# (GitHub writes the + of the file name as %2B in the download links)
+ASSET_PATTERN="cpython-${PYTHON_MINOR}\.[0-9]+(\+|%2B)[0-9]+-${ARCH}-unknown-linux-gnu-install_only_stripped\.tar\.gz"
 if [ -n "${PYTHON_TARBALL:-}" ]; then
   cp "$PYTHON_TARBALL" "$WORK/python.tar.gz"
 else
   URL=$(curl -fsSL -H "Accept: application/vnd.github+json" ${GH_TOKEN:+-H "Authorization: Bearer $GH_TOKEN"} \
           "https://api.github.com/repos/astral-sh/python-build-standalone/releases?per_page=5" |
-        grep -oE "https://[^\"]*/${ASSET_PATTERN}" | sort -V | tail -1)
+        { grep -oE "https://[^\"]*/${ASSET_PATTERN}" || true; } | sort -V | tail -1)
   [ -n "$URL" ] || { echo "no Python $PYTHON_MINOR for $ARCH in the latest python-build-standalone releases" >&2; exit 1; }
   echo "Python: $URL"
   curl -fsSL -o "$WORK/python.tar.gz" "$URL"
