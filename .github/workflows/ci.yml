@@ -1,6 +1,7 @@
 # Checks and builds NeuroFlow: the user interface (Svelte), the tests of the server with openNVE,
 # the wheel with the built user interface, and the wheels with openNVE embedded (one per platform
-# of openNVE, so that installing NeuroFlow is enough; tools/embed_opennve.py).
+# of openNVE, so that installing NeuroFlow is enough; tools/embed_opennve.py), and an offline .deb for
+# Ubuntu ARM64 with Python 3.14 and every dependency (tools/build_deb.sh), installed and run without network.
 name: CI
 
 on:
@@ -152,3 +153,89 @@ jobs:
           "$BIN/opennve" version
           "$BIN/neuroflow" --version
           "$BIN/python" -c "import neuroflow, opennve, neuromorphic_drivers; from neuroflow.embedded import embedded_opennve, conflict; assert embedded_opennve() == opennve.__version__ and conflict() is None; print('NeuroFlow with openNVE', opennve.__version__)"
+
+  deb:
+    name: Offline package (Ubuntu ARM64)
+    needs: embedded
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: neuroflow-with-opennve
+          path: embedded
+      - name: Build the .deb (Python 3.14, NeuroFlow, openNVE and every dependency)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo mkdir -p /opt/neuroflow && sudo chown "$USER" /opt/neuroflow
+          WHEEL=$(ls embedded/*cp314*aarch64*.whl | head -1)
+          echo "wheel: $WHEEL"
+          bash tools/build_deb.sh "$WHEEL" deb aarch64
+          DEB=$(ls deb/*.deb)
+          echo "### Offline package" >> "$GITHUB_STEP_SUMMARY"
+          echo "$(basename "$DEB"): $(du -h "$DEB" | cut -f1), installed $(dpkg-deb -f "$DEB" Installed-Size) KB" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: neuroflow-deb-arm64
+          path: deb/*.deb
+          compression-level: 0
+
+  deb-test:
+    name: Offline install (${{ matrix.image }}, no network)
+    needs: deb
+    runs-on: ubuntu-24.04-arm
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:22.04", "ubuntu:24.04"]
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: neuroflow-deb-arm64
+          path: deb
+      - name: A model to run (the test model of openNVE)
+        uses: actions/checkout@v7
+        with:
+          repository: fr3ak2402/openNVE
+          path: opennve-src
+          sparse-checkout: tests/data
+      - name: Install and run in a container without network
+        run: |
+          mkdir -p check && cp deb/*.deb check/ && cp opennve-src/tests/data/agent_unet.tflite check/
+          cat > check/run.sh <<'SCRIPT'
+          set -eux
+          apt-get install -y ./neuroflow_*.deb || dpkg -i ./neuroflow_*.deb
+          neuroflow --version
+          opennve version
+          opennve system | head -20
+          PY=/opt/neuroflow/python/bin/python3
+          $PY -c "import cv2, h5py, numpy, neuromorphic_drivers, opennve; print('cv2', cv2.__version__, 'h5py', h5py.__version__)"
+          $PY - <<'PYTHON'
+          import numpy as np
+          from ai_edge_litert.interpreter import Interpreter
+          model = Interpreter(model_path="agent_unet.tflite")
+          model.allocate_tensors()
+          details = model.get_input_details()[0]
+          model.set_tensor(details["index"], np.zeros(details["shape"], details["dtype"]))
+          model.invoke()
+          print("LiteRT ok, output", model.get_output_details()[0]["shape"])
+          PYTHON
+          mkdir -p /tmp/project && cd /tmp/project
+          neuroflow --web --no-browser --port 8765 > /tmp/server.log 2>&1 &
+          $PY - <<'PYTHON'
+          import json, time, urllib.request
+          for _ in range(60):
+              try:
+                  info = json.load(urllib.request.urlopen("http://127.0.0.1:8765/api/info"))
+                  break
+              except Exception:
+                  time.sleep(0.5)
+          else:
+              raise SystemExit("the server did not answer: " + open("/tmp/server.log").read())
+          page = urllib.request.urlopen("http://127.0.0.1:8765/").read()
+          assert b"<html" in page.lower()
+          print("server ok:", {key: info.get(key) for key in ("version", "opennve", "opennve_embedded")})
+          PYTHON
+          SCRIPT
+          docker run --rm --network none -v "$PWD/check:/check" -w /check ${{ matrix.image }} bash run.sh
