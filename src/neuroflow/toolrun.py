@@ -13,6 +13,7 @@ import io
 import json
 import os
 import pathlib
+import re
 import sys
 import traceback
 
@@ -324,6 +325,8 @@ def tile_thresholds(request: dict) -> int:
 
 
 def tile_filter(request: dict) -> int:
+    import inspect
+
     import opennve
 
     from .tools import PROGRESS_MARK
@@ -332,28 +335,37 @@ def tile_filter(request: dict) -> int:
         say(f"error: openNVE {opennve.__version__} has no tile filter (needs openNVE with tile-filter)")
         return 1
     params = request["params"]
+    newer = ("target", "sample", "files", "validation", "pattern", "labels")
+    if "target" not in inspect.signature(opennve.train_tile_filter).parameters and (
+            any(params.get(key) for key in newer if key != "target") or params.get("target", "agent") != "agent"):
+        say(f"error: openNVE {opennve.__version__} cannot learn from labels, sample or use validation recordings "
+            "(needs a newer openNVE)")
+        return 1
     root = pathlib.Path(request["root"])
-    recordings = params.get("recordings") or None
-    count = len(recordings) if recordings else 1
-    seen = 0
+    recordings = list(params.get("recordings") or []) + ([params["pattern"]] if params.get("pattern") else [])
+    validation = params.get("validation") or None
+    count_match = re.compile(r"\((\d+) / (\d+)\) \.\.\.$")
 
     def progress(line: str) -> None:
-        nonlocal seen
         say(line)
         if line.startswith("Running"):
-            seen += 1
-            print(PROGRESS_MARK + json.dumps({"fraction": 0.05 + 0.8 * (seen - 1) / count,
-                                              "stage": f"running the workflow up to the agent ({seen} / {count})"}), flush=True)
+            match = count_match.search(line)
+            done, total = (int(match[1]), int(match[2])) if match else (1, 1)
+            stage = line[len("Running "):].rstrip(" .")
+            print(PROGRESS_MARK + json.dumps({"fraction": 0.05 + 0.8 * (done - 1) / total, "stage": stage}), flush=True)
         elif line.startswith("Training"):
             print(PROGRESS_MARK + json.dumps({"fraction": 0.88, "stage": "training"}), flush=True)
 
     output = pathlib.Path(params.get("output") or "models/tile_filter.json")
     try:
+        targets = [int(value) for value in params["labels"].split(",") if value.strip()] if params.get("labels") else [2]
         report_data = opennve.train_tile_filter(
             request["files"]["workflows"], params["workflow"],
-            recordings=recordings,  # the job runs in the project folder
+            recordings=recordings or None,  # the job runs in the project folder
             output=output if output.is_absolute() else root / output, recall=params.get("recall", 0.995),
-            blocks=params.get("blocks"), say=progress,
+            blocks=params.get("blocks"), say=progress, target=params.get("target", "agent"), targets=targets,
+            min_label_events=params.get("min_label_events", 1), sample=params.get("sample"), files=params.get("files"),
+            validation_recordings=validation,
         )
     except ValueError as error:
         say(f"error: {error}")

@@ -169,11 +169,16 @@ The numbers compare with what the model found, not with the truth: set a thresho
 
 A threshold on the event count cannot tell a small insect with few events from a tile of scattered noise. The **tile filter** can: a tiny network that looks at how the events of a tile are arranged (how many, how concentrated, how clustered, how spread out) and drops the tiles in which the agent would find nothing — before the model, so the model gets less work. It costs well under a millisecond per frame.
 
-1. Choose the **Workflow** and one or more **Recordings**: some with insects and some with what usually causes events without them (plants in the wind, noise, light changes). The more tiles with detections, the better.
-2. **Keep of the detections**: the share of the tiles the agent selects that the filter must keep, 0.995 = 99.5 %.
-3. Start. The workflow runs up to its agent on each recording; the filter learns which tiles the agent selected, on 80 % of the blocks, and its threshold is chosen on the other 20 %.
+**Learn from** decides what the filter learns to keep:
 
-The report shows, on those held-out blocks, how many tiles the filter keeps (the model's work) and how many of the agent's detections, and what share of the tiles `min_events` would keep for the same recall. The filter is saved (by default `models/tile_filter.json`); add the step **tile_filter** before the agent in the workflow editor, with this file as **filter**. Then compare with **Workflow benchmark** and check the detections with **Evaluate** and a labeled recording: the filter learns what the model finds, not the truth. A lower **threshold** in the step keeps more tiles.
+- **what the agent selects**: the workflow runs with its agent on the recordings, and the filter learns which tiles the agent selects.
+- **the labels of the recordings**: a tile is a target if it has labeled insect events (label 2; 0 = void and 1 = noise are not targets, *Advanced* changes that). The model does not run at all, so this is much quicker on large training data, and the filter learns the truth instead of the agent's mistakes. The recordings need the label column `l`.
+
+For large training data you don't need every file: the filter has only about 180 parameters, so a sample that is spread widely (many files, few blocks each) is enough. Enter the folder or a pattern under **Folder or pattern** (for instance `data/train/**/*.h5`, `**` = any subfolder), choose **Files** (a random choice, the same every time) and **Blocks per file** (spread over each recording; HDF5 files jump there directly).
+
+Under **Validation recordings** choose recordings that were **not** used in training, for instance the validation recordings of the U-Net. The workflow runs there with its agent, and the threshold is chosen there so that **Keep of the detections** (0.995 = 99.5 %) of the targets are kept: the labeled insect tiles when learning from labels, otherwise the tiles the agent selects. Without validation recordings the last 20 % of the blocks of each training recording are used.
+
+The report shows the **model work** left with the filter (the share of the tiles that still go to the model), the targets kept, and what share of the tiles `min_events` would keep for the same recall. When learning from labels it also shows how many of the agent's detections the filter keeps; the others are mostly the agent's false alarms. The filter is saved (by default `models/tile_filter.json`); add the step **tile_filter** before the agent in the workflow editor, with this file as **filter**. Then compare with **Workflow benchmark** and check the detections with **Evaluate** and a labeled recording. A lower **threshold** in the step keeps more tiles.
 
 ## Evaluate
 

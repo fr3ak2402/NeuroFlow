@@ -245,13 +245,32 @@ TOOLS: list[dict[str, typing.Any]] = [
         "fields": [
             {"name": "workflow", "label": "Workflow", "type": "workflow", "required": True,
              "help": "runs up to its agent on the recordings; the filter learns which tiles the agent selects"},
+            {"name": "target", "label": "Learn from", "type": "choice", "default": "agent", "flag": "--target",
+             "choices": ["agent", "labels"],
+             "labels": {"agent": "what the agent selects (runs the model)", "labels": "the labels of the recordings (no model)"},
+             "help": "labels: tiles with labeled insect events; quick on large training data, needs the label column l"},
             {"name": "recordings", "label": "Recordings", "type": "recordings", "flag": "--recording",
              "placeholder": "the workflow's source",
              "help": "with insects and with what usually causes events without them (plants in the wind, noise)"},
+            {"name": "pattern", "label": "Folder or pattern", "type": "text", "flag": "--recording",
+             "placeholder": "data/train/**/*.h5",
+             "help": "all recordings in a folder or matching a pattern (** = any subfolder), for large training data"},
+            {"name": "files", "label": "Files", "type": "int", "flag": "--files", "placeholder": "all",
+             "help": "a random choice of this many recordings (the same every time)"},
+            {"name": "sample", "label": "Blocks per file", "type": "int", "flag": "--sample", "placeholder": "all",
+             "help": "only this many blocks per recording, spread over its whole length (HDF5 files jump there directly)"},
+            {"name": "validation", "label": "Validation recordings", "type": "recordings", "flag": "--validation-recording",
+             "placeholder": "the last 20 % of the blocks",
+             "help": "recordings not used in training: the workflow runs there with its agent and the threshold is chosen there"},
             {"name": "recall", "label": "Keep of the detections", "type": "float", "default": 0.995, "flag": "--recall",
-             "help": "share of the tiles the agent selects that the filter must keep (checked on held-out blocks)"},
-            {"name": "blocks", "label": "Blocks", "type": "int", "flag": "--blocks", "placeholder": "all",
-             "help": "only the first blocks of each recording (quicker)"},
+             "help": "share of the targets the filter must keep (in the validation recordings)"},
+            {"name": "labels", "label": "Target labels", "type": "text", "flag": "--labels", "placeholder": "2 (insect)",
+             "show_if": {"target": "labels"}, "advanced": True, "help": "labels that are targets, for instance 2 or 2,3"},
+            {"name": "min_label_events", "label": "Labeled events per tile", "type": "int", "default": 1,
+             "flag": "--min-label-events", "show_if": {"target": "labels"}, "advanced": True,
+             "help": "a tile counts as a target with at least this many target events"},
+            {"name": "blocks", "label": "First blocks", "type": "int", "flag": "--blocks", "placeholder": "all",
+             "advanced": True, "help": "only the first blocks of each recording"},
             {"name": "output", "label": "Filter file", "type": "text", "flag": "--output", "advanced": True,
              "placeholder": "models/tile_filter.json", "help": "relative to the project folder"},
         ],
@@ -423,7 +442,7 @@ def command_line(project: Project, tool_id: str, params: dict) -> list[str]:
             if value:
                 argv.append(flag)
             continue
-        if field.get("default") is not None and value == field["default"] and name != "target":
+        if field.get("default") is not None and value == field["default"] and not (tool_id == "compile" and name == "target"):
             continue
         if field["type"] == "recordings":
             argv.append(flag)

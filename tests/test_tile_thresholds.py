@@ -33,7 +33,7 @@ def test_job(project):  # noqa: F811
             if data["state"] not in ("queued", "running"):
                 break
             time.sleep(0.2)
-    assert data["state"] == "done", data.get("lines", [])[-15:]
+    assert data["state"] == "done", data.get("log", [])[-15:]
     report = data["report"]
     assert report["agent"] == "unet" and [row["min_events"] for row in report["thresholds"]][-3:] == [2, 5, 20]
     assert report["folder"].startswith("output/tile_thresholds_")
@@ -43,9 +43,15 @@ def test_tile_filter_command_line(project):  # noqa: F811
     with TestClient(create_app(Project.open(project))) as client:
         answer = client.post("/api/tools/command", json={"tool": "tile-filter", "params": {
             "workflow": "insects", "recordings": ["data/a.h5", "data/b.h5"], "recall": 0.99}}).json()
+        labels = client.post("/api/tools/command", json={"tool": "tile-filter", "params": {
+            "workflow": "insects", "target": "labels", "pattern": "data/train/**/*.h5", "files": 200, "sample": 100,
+            "validation": ["data/medium.h5"]}}).json()
         steps = {step["type"] for step in client.get("/api/steps").json()}
     assert answer["command"] == ("opennve tile-filter train config/workflows.json --workflow insects "
                                  "--recording data/a.h5 data/b.h5 --recall 0.99"), answer
+    assert labels["command"] == ("opennve tile-filter train config/workflows.json --workflow insects --target labels "
+                                 "--recording 'data/train/**/*.h5' --files 200 --sample 100 "
+                                 "--validation-recording data/medium.h5"), labels
     assert "tile_statistics" not in steps and "callback" not in steps
     if hasattr(opennve, "train_tile_filter"):
         assert "tile_filter" in steps
@@ -62,7 +68,7 @@ def test_tile_filter_job(project):  # noqa: F811
             if data["state"] not in ("queued", "running"):
                 break
             time.sleep(0.2)
-    assert data["state"] == "done", data.get("lines", [])[-15:]
+    assert data["state"] == "done", data.get("log", [])[-15:]
     report = data["report"]
     assert report["filter"] == "models/tile_filter.json" and report["validation"]["tiles"] > 0
     assert (project / "models" / "tile_filter.json").exists()

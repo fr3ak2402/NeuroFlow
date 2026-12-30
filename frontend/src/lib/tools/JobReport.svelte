@@ -608,10 +608,17 @@
         <div class="text-xs text-ink-400">of the tiles</div>
       </div>
       <div class="rounded-lg border border-ink-800 px-4 py-3">
-        <div class="text-xs text-ink-400">Detections kept</div>
+        <div class="text-xs text-ink-400">{report.validation_basis === 'labels' ? 'Labeled insect tiles kept' : 'Detections kept'}</div>
         <div class={['font-mono text-2xl', held.recall < report.recall_target ? 'text-amber-400' : 'text-ink-100']}>{(held.recall * 100).toFixed(2)} %</div>
         <div class="text-xs text-ink-400">{held.dropped_selected} of {held.selected} dropped (target {(report.recall_target * 100).toFixed(1)} %)</div>
       </div>
+      {#if report.validation_basis === 'labels' && report.validation_agent}
+        <div class="rounded-lg border border-ink-800 px-4 py-3">
+          <div class="text-xs text-ink-400">Agent's detections kept</div>
+          <div class="font-mono text-2xl text-ink-300">{(report.validation_agent.recall * 100).toFixed(2)} %</div>
+          <div class="text-xs text-ink-400">the others are mostly false alarms</div>
+        </div>
+      {/if}
       <div class="rounded-lg border border-ink-800 px-4 py-3">
         <div class="text-xs text-ink-400">min_events for the same recall</div>
         <div class="font-mono text-2xl text-ink-300">{(held.kept_by_min_events * 100).toFixed(1)} %</div>
@@ -619,7 +626,9 @@
       </div>
     </div>
     <div class="text-sm text-ink-300">
-      Held-out blocks: {held.tiles} tiles, {held.selected} selected by the agent; training: {report.train.tiles} tiles. Threshold
+      {report.validation_recordings ? `Validation recordings (${report.validation_recordings.map((path: string) => path.split(/[\\/]/).pop()).join(', ')})` : 'Held-out blocks'}:
+      {held.tiles} tiles, {held.selected} {report.validation_basis === 'labels' ? 'with insect labels' : 'selected by the agent'};
+      training: {report.train.tiles} tiles, learned from {report.target === 'labels' ? 'the labels' : 'the agent'}. Threshold
       <span class="font-mono">{report.threshold.toFixed(3)}</span>.
     </div>
     {#if report.warning}

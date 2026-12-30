@@ -13,7 +13,10 @@
 - New tool **Tile filter** (Models): trains openNVE's small learned filter that drops the tiles
   in which the agent finds nothing, before the model; the report shows the model work left and the
   detections kept on held-out blocks, compared with `min_events`. The step `tile_filter` (icon
-  funnel) goes before the agent in the editor. The internal steps of openNVE's analysis tools
+  funnel) goes before the agent in the editor. It learns from what the agent selects or from the
+  labels of the recordings (no model), takes a folder or pattern with a random choice of files and
+  blocks spread over each file (for large training data), and chooses the threshold on validation
+  recordings not used in training. The internal steps of openNVE's analysis tools
   are no longer listed in the editor.
 
 ### openNVE embedded
