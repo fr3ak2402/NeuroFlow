@@ -335,7 +335,7 @@ def tile_filter(request: dict) -> int:
         say(f"error: openNVE {opennve.__version__} has no tile filter (needs openNVE with tile-filter)")
         return 1
     params = request["params"]
-    newer = ("target", "sample", "files", "validation", "pattern", "labels")
+    newer = ("target", "sample", "files", "validation", "pattern", "labels", "validation_labels")
     if "target" not in inspect.signature(opennve.train_tile_filter).parameters and (
             any(params.get(key) for key in newer if key != "target") or params.get("target", "agent") != "agent"):
         say(f"error: openNVE {opennve.__version__} cannot learn from labels, sample or use validation recordings "
@@ -366,6 +366,8 @@ def tile_filter(request: dict) -> int:
             blocks=params.get("blocks"), say=progress, target=params.get("target", "agent"), targets=targets,
             min_label_events=params.get("min_label_events", 1), sample=params.get("sample"), files=params.get("files"),
             validation_recordings=validation,
+            **({"validation_targets": [int(value) for value in params["validation_labels"].split(",") if value.strip()]}
+               if params.get("validation_labels") else {}),
         )
     except ValueError as error:
         say(f"error: {error}")
