@@ -26,6 +26,9 @@ REFERENCES = {"frame": "frame", "agent": "agent", "cameras": "cameras"}
 CHOICES = {("write", "format"): ["csv", "jsonl", "hdf5"], ("windows", "align"): ["block", "first_event"],
            ("rain", "scope"): ["all", "camera"]}
 
+# callback needs a Python function (only from code); the others are internal steps of openNVE's analysis tools
+HIDDEN_STEPS = {"callback", "tile_statistics", "tile_filter_data"}
+
 PREVIEW_HUB: typing.Optional[Hub] = None  # set by the server
 
 
@@ -61,7 +64,7 @@ def step_catalog() -> list[dict]:
                 "reference": REFERENCES.get(parameter),
                 "choices": CHOICES.get((name, parameter)),
             })
-        if name == "callback":  # needs a Python function: only from code
+        if name in HIDDEN_STEPS:
             continue
         catalog.append({
             "type": name,
